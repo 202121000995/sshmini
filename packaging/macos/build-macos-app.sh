@@ -16,6 +16,7 @@ icon_source="$script_directory/SSHMini.png"
 temporary_directory="$(mktemp -d "${TMPDIR:-/tmp}/sshmini-iconset.XXXXXX")"
 iconset_directory="$temporary_directory/SSHMini.iconset"
 signing_identity="${MACOS_SIGNING_IDENTITY:--}"
+build_version="${MACOS_BUILD_VERSION:-$(date -u +%Y%m%d%H%M%S)}"
 
 if [[ ! -f "$icon_source" ]]; then
   printf 'Missing app icon source: %s\n' "$icon_source" >&2
@@ -36,10 +37,12 @@ dotnet publish "$root_directory/src/SSHMini.App/SSHMini.App.csproj" \
   --self-contained true \
   --output "$publish_directory"
 
+rm -rf "$app_directory"
 mkdir -p "$contents_directory/MacOS" "$contents_directory/Resources"
 mkdir "$iconset_directory"
 cp -R "$publish_directory/." "$contents_directory/MacOS/"
 cp "$root_directory/packaging/macos/Info.plist" "$contents_directory/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_version" "$contents_directory/Info.plist"
 rm -f "$contents_directory/Resources/Assets.car" "$contents_directory/Resources/SSHMini.icns"
 create_icon 'icon_16x16.png' 16
 create_icon 'icon_16x16@2x.png' 32
