@@ -8,10 +8,15 @@ namespace SSHMini.Core.Services;
 public sealed class WebDavSyncTransport
 {
     private readonly HttpClient _httpClient;
+    private readonly int _maximumDownloadBytes;
 
-    public WebDavSyncTransport(HttpClient httpClient)
+    public WebDavSyncTransport(
+        HttpClient httpClient,
+        int maximumDownloadBytes = SyncPayloadReader.DefaultMaximumDownloadBytes)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        SyncPayloadReader.ValidateMaximumLength(maximumDownloadBytes);
+        _maximumDownloadBytes = maximumDownloadBytes;
     }
 
     public async Task UploadAsync(WebDavSyncRequest request, byte[] encryptedPayload, CancellationToken cancellationToken)
@@ -40,7 +45,12 @@ public sealed class WebDavSyncTransport
         using var response = await _httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await SyncPayloadReader.ReadAllAsync(
+            stream,
+            response.Content.Headers.ContentLength,
+            _maximumDownloadBytes,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<bool> TestAsync(WebDavSyncRequest request, CancellationToken cancellationToken)

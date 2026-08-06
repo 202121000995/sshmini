@@ -157,6 +157,97 @@ public sealed class ConfigurationImportExportServiceTests
         }
     }
 
+    [Fact]
+    public async Task ImportAsync_OverwritePreservesExistingPassword()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var store = new JsonConfigurationStore(directory);
+            var servers = new ServerProfileRepository(store);
+            var groups = new ServerGroupRepository(store);
+            var commands = new QuickCommandRepository(store);
+            var settings = new AppSettingsRepository(store);
+            await servers.SaveAsync(
+                [new ServerProfile
+                {
+                    Id = "existing-server",
+                    Name = "Existing",
+                    Host = "ssh.example.com",
+                    Port = 22,
+                    Username = "deploy",
+                    AuthType = AuthType.Password,
+                    Password = "retain-this-password"
+                }],
+                CancellationToken.None);
+            var service = new ConfigurationImportExportService(servers, groups, commands, settings, store);
+            var export = CreateExport(new SSHMiniExportServer
+            {
+                Id = "imported-server",
+                Name = "Imported",
+                Host = "ssh.example.com",
+                Port = 22,
+                Username = "deploy",
+                AuthType = AuthType.Password
+            });
+
+            await service.ImportAsync(export, ImportDuplicateResolution.Overwrite, CancellationToken.None);
+
+            var profile = Assert.Single((await servers.LoadAsync(CancellationToken.None)).Value);
+            Assert.Equal("Imported", profile.Name);
+            Assert.Equal("retain-this-password", profile.Password);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ImportAsync_RollsBackEarlierFilesWhenAReplacementFails()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var store = new JsonConfigurationStore(directory);
+            var servers = new ServerProfileRepository(store);
+            var groups = new ServerGroupRepository(store);
+            var commands = new QuickCommandRepository(store);
+            var settings = new AppSettingsRepository(store);
+            await servers.SaveAsync(
+                [new ServerProfile
+                {
+                    Id = "existing-server",
+                    Name = "Existing",
+                    Host = "existing.example.com",
+                    Username = "deploy",
+                    AuthType = AuthType.SshAgent
+                }],
+                CancellationToken.None);
+            Directory.CreateDirectory(Path.Combine(directory, "groups.json"));
+            var service = new ConfigurationImportExportService(servers, groups, commands, settings, store);
+            var export = CreateExport(new SSHMiniExportServer
+            {
+                Id = "imported-server",
+                Name = "Imported",
+                Host = "imported.example.com",
+                Username = "deploy",
+                AuthType = AuthType.SshAgent
+            });
+
+            await Assert.ThrowsAsync<IOException>(() =>
+                service.ImportAsync(export, ImportDuplicateResolution.KeepBoth, CancellationToken.None));
+
+            var profile = Assert.Single((await servers.LoadAsync(CancellationToken.None)).Value);
+            Assert.Equal("existing-server", profile.Id);
+            Assert.Empty((await commands.LoadAsync(CancellationToken.None)).Value);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static SSHMiniExport CreateExport(params SSHMiniExportServer[] servers) => new()
     {
         ExportedAt = DateTimeOffset.UtcNow,

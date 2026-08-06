@@ -90,6 +90,7 @@ public sealed class SshSession : IAsyncDisposable
         catch
         {
             UnsubscribeTerminal();
+            await DisposeBridgeAsync().ConfigureAwait(false);
             SetState(SessionState.Failed);
             throw;
         }
@@ -99,6 +100,7 @@ public sealed class SshSession : IAsyncDisposable
     {
         if (_state is SessionState.Disconnected or SessionState.Created)
         {
+            await DisposeBridgeAsync().ConfigureAwait(false);
             return;
         }
 
@@ -110,12 +112,7 @@ public sealed class SshSession : IAsyncDisposable
         finally
         {
             UnsubscribeTerminal();
-            if (_bridge is not null)
-            {
-                await _bridge.DisposeAsync().ConfigureAwait(false);
-                _bridge = null;
-            }
-
+            await DisposeBridgeAsync().ConfigureAwait(false);
             SetState(SessionState.Disconnected);
         }
     }
@@ -173,6 +170,16 @@ public sealed class SshSession : IAsyncDisposable
         _subscribed = false;
     }
 
+    private async Task DisposeBridgeAsync()
+    {
+        var bridge = _bridge;
+        _bridge = null;
+        if (bridge is not null)
+        {
+            await bridge.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
     private void OnTerminalOutput(object? sender, ReadOnlyMemory<byte> output)
     {
         _parser.Process(output.Span);
@@ -193,6 +200,19 @@ public sealed class SshSession : IAsyncDisposable
         }
 
         SetState(exitCode == 0 ? SessionState.Disconnected : SessionState.Failed);
+        _ = DisposeBridgeAfterExitAsync();
+    }
+
+    private async Task DisposeBridgeAfterExitAsync()
+    {
+        try
+        {
+            await DisposeBridgeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Trace.TraceError($"SSH proxy bridge cleanup failed: {exception.GetType().Name}.");
+        }
     }
 
     private void SetState(SessionState state)

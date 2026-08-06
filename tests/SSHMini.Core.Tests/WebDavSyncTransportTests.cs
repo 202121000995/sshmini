@@ -122,6 +122,27 @@ public sealed class WebDavSyncTransportTests
         Assert.Equal("https://dav.example.test/", handler.Requests[1].Url!.AbsoluteUri);
     }
 
+    [Fact]
+    public async Task DownloadAsync_RejectsAnUnknownLengthPayloadOverTheConfiguredLimit()
+    {
+        var handler = new CapturingHandler(
+        [
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new UnknownLengthContent([1, 2, 3, 4, 5])
+            }
+        ]);
+        using var client = new HttpClient(handler);
+        var transport = new WebDavSyncTransport(client, maximumDownloadBytes: 4);
+        var request = new WebDavSyncRequest(
+            new Uri("https://dav.example.test/upload.ssm"),
+            new Uri("https://dav.example.test/download.ssm"),
+            "alice",
+            "runtime-secret");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => transport.DownloadAsync(request, CancellationToken.None));
+    }
+
     private static void AssertBasicAuthorization(AuthenticationHeaderValue? authorization, string username, string password)
     {
         Assert.NotNull(authorization);
@@ -161,4 +182,18 @@ public sealed class WebDavSyncTransportTests
         AuthenticationHeaderValue? Authorization,
         string? ContentType,
         byte[] Content);
+
+    private sealed class UnknownLengthContent(byte[] content) : HttpContent
+    {
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync(content);
+        }
+    }
 }

@@ -50,7 +50,7 @@
           <TextBox x:Name="WebDavPasswordInput" Grid.Row="4" Grid.Column="1" PasswordChar="*" />
         </Grid>
 
-        <Grid x:Name="S3Panel" Grid.Row="3" Grid.RowSpan="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="112,*" RowSpacing="14" ColumnSpacing="14" IsVisible="False">
+        <Grid x:Name="S3Panel" Grid.Row="3" Grid.RowSpan="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="112,*" RowSpacing="14" ColumnSpacing="14" IsVisible="False">
           <TextBlock Grid.Row="0" Grid.Column="0" Text="服务地址" VerticalAlignment="Center" />
           <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditableConnection.RemoteEndpoint, UpdateSourceTrigger=PropertyChanged}" Watermark="AWS 留空；兼容服务填写 https://..." />
           <TextBlock Grid.Row="1" Grid.Column="0" Text="Bucket" VerticalAlignment="Center" />
@@ -65,6 +65,8 @@
           <TextBox x:Name="S3AccessKeyInput" Grid.Row="5" Grid.Column="1" />
           <TextBlock Grid.Row="6" Grid.Column="0" Text="Secret Key" VerticalAlignment="Center" />
           <TextBox x:Name="S3SecretKeyInput" Grid.Row="6" Grid.Column="1" PasswordChar="*" />
+          <TextBlock Grid.Row="7" Grid.Column="0" Text="Session Token" VerticalAlignment="Center" />
+          <TextBox x:Name="S3SessionTokenInput" Grid.Row="7" Grid.Column="1" PasswordChar="*" />
         </Grid>
 
         <TextBlock Grid.Row="5" Grid.Column="0" Text="同步密码" VerticalAlignment="Center" />

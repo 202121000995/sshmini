@@ -24,12 +24,14 @@ public sealed class S3SyncTransportTests
                 RemoteDirectory = "sshmini"
             },
             "access-key",
-            "secret-key");
+            "secret-key",
+            "session-token");
 
         var result = await transport.TestAsync(request, CancellationToken.None);
 
         Assert.True(result);
         Assert.Equal("sshmini", factory.LastPrefix);
+        Assert.Equal("session-token", factory.LastRequest?.SessionToken);
     }
 
     [Fact]
@@ -53,14 +55,38 @@ public sealed class S3SyncTransportTests
         Assert.False(result);
     }
 
+    [Fact]
+    public async Task DownloadAsync_RejectsAStreamOverTheConfiguredLimit()
+    {
+        var factory = new FakeFactory { DownloadPayload = [1, 2, 3, 4, 5] };
+        var transport = new S3SyncTransport(factory, maximumDownloadBytes: 4);
+        var request = new S3SyncRequest(
+            new SyncRemoteConnection
+            {
+                Provider = SyncProvider.S3,
+                S3Bucket = "bucket",
+                S3Region = "ap-east-1",
+                ObjectKey = "sync.bin"
+            },
+            "access-key",
+            "secret-key");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => transport.DownloadAsync(request, CancellationToken.None));
+    }
+
     public sealed class FakeFactory : IS3SyncClientFactory
     {
         public bool ThrowOnList { get; set; }
 
         public string? LastPrefix { get; set; }
 
+        public S3SyncRequest? LastRequest { get; set; }
+
+        public byte[]? DownloadPayload { get; set; }
+
         public IAmazonS3 Create(S3SyncRequest request)
         {
+            LastRequest = request;
             var proxy = DispatchProxy.Create<IAmazonS3, S3FakeProxy>();
             ((S3FakeProxy)(object)proxy).Factory = this;
             return proxy;
@@ -91,6 +117,15 @@ public sealed class S3SyncTransportTests
                 {
                     HttpStatusCode = HttpStatusCode.OK,
                     KeyCount = 0
+                });
+            }
+
+            if (targetMethod?.Name == "GetObjectAsync"
+                && args is { Length: 3 })
+            {
+                return Task.FromResult(new GetObjectResponse
+                {
+                    ResponseStream = new MemoryStream(Factory!.DownloadPayload ?? [])
                 });
             }
 

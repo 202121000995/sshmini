@@ -10,81 +10,156 @@ namespace SSHMini.Core.Services;
 /// </summary>
 public sealed class ShadowsocksCipher : IDisposable
 {
-    private const int SaltLength = 16;
     private const int ChunkLengthSize = 2;
     private const int TagLength = 16;
+    private const int MaximumPayloadLength = 0x3FFF;
 
+    private readonly byte[] _masterKey;
+    private readonly byte[] _writeSalt;
     private readonly ShadowsocksAead _encryptor;
-    private readonly ShadowsocksAead _decryptor;
     private readonly NetworkStream _stream;
+    private readonly string _method;
+    private ShadowsocksAead? _decryptor;
+    private bool _writeSaltSent;
     private bool _disposed;
 
-    private ShadowsocksCipher(NetworkStream stream, byte[] sessionKey, string method)
+    private ShadowsocksCipher(
+        NetworkStream stream,
+        byte[] masterKey,
+        byte[] writeSalt,
+        string method,
+        ShadowsocksAead encryptor,
+        ShadowsocksAead? decryptor)
     {
         _stream = stream;
-        _encryptor = new ShadowsocksAead(sessionKey, method);
-        _decryptor = new ShadowsocksAead(sessionKey, method);
+        _masterKey = masterKey;
+        _writeSalt = writeSalt;
+        _method = method;
+        _encryptor = encryptor;
+        _decryptor = decryptor;
     }
 
     public static bool IsSupportedMethod(string method) =>
         method is "aes-128-gcm" or "aes-256-gcm" or "chacha20-ietf-poly1305";
 
-    /// <summary>Creates a cipher that encrypts outbound writes and decrypts inbound reads.</summary>
+    /// <summary>Creates a client cipher and sends its random outbound salt.</summary>
     public static ShadowsocksCipher Create(NetworkStream stream, string password, string method)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
-        if (!IsSupportedMethod(method))
-        {
-            throw new ArgumentException($"Unsupported Shadowsocks method: {method}.", nameof(method));
-        }
+        ValidateMethod(method);
 
-        var key = DeriveMasterKey(password, method);
+        var masterKey = DeriveMasterKey(password, method);
         try
         {
-            var salt = RandomNumberGenerator.GetBytes(SaltLength);
-            var sessionKey = DeriveSessionKey(key, salt);
-            stream.Write(salt, 0, salt.Length);
-            stream.Flush();
-            return new ShadowsocksCipher(stream, sessionKey, method);
+            var writeSalt = RandomNumberGenerator.GetBytes(GetSaltLength(method));
+            var sessionKey = DeriveSessionKey(masterKey, writeSalt, method);
+            try
+            {
+                var cipher = new ShadowsocksCipher(
+                    stream,
+                    masterKey,
+                    writeSalt,
+                    method,
+                    new ShadowsocksAead(sessionKey, method),
+                    decryptor: null);
+                stream.Write(writeSalt, 0, writeSalt.Length);
+                stream.Flush();
+                cipher._writeSaltSent = true;
+                return cipher;
+            }
+            catch
+            {
+                CryptographicOperations.ZeroMemory(writeSalt);
+                throw;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(sessionKey);
+            }
         }
-        finally
+        catch
         {
-            CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(masterKey);
+            throw;
         }
     }
 
-    /// <summary>Reads the peer salt and derives the session key for an inbound stream.</summary>
+    /// <summary>Accepts a client stream after receiving its salt and prepares an independent response stream.</summary>
     public static ShadowsocksCipher Open(NetworkStream stream, string password, string method)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
-        if (!IsSupportedMethod(method))
-        {
-            throw new ArgumentException($"Unsupported Shadowsocks method: {method}.", nameof(method));
-        }
+        ValidateMethod(method);
 
-        var key = DeriveMasterKey(password, method);
+        var masterKey = DeriveMasterKey(password, method);
+        byte[]? readSalt = null;
+        byte[]? writeSalt = null;
+        byte[]? readKey = null;
+        byte[]? writeKey = null;
         try
         {
-            var salt = new byte[SaltLength];
-            ReadExactly(stream, salt);
-            var sessionKey = DeriveSessionKey(key, salt);
-            return new ShadowsocksCipher(stream, sessionKey, method);
+            readSalt = new byte[GetSaltLength(method)];
+            ReadExactly(stream, readSalt);
+            readKey = DeriveSessionKey(masterKey, readSalt, method);
+            writeSalt = RandomNumberGenerator.GetBytes(GetSaltLength(method));
+            writeKey = DeriveSessionKey(masterKey, writeSalt, method);
+            var decryptor = new ShadowsocksAead(readKey, method);
+            try
+            {
+                return new ShadowsocksCipher(
+                    stream,
+                    masterKey,
+                    writeSalt,
+                    method,
+                    new ShadowsocksAead(writeKey, method),
+                    decryptor);
+            }
+            catch
+            {
+                decryptor.Dispose();
+                throw;
+            }
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(masterKey);
+            writeSalt?.AsSpan().Clear();
+            throw;
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(key);
+            readSalt?.AsSpan().Clear();
+            readKey?.AsSpan().Clear();
+            writeKey?.AsSpan().Clear();
         }
     }
 
+    /// <summary>Writes one or more protocol-sized encrypted payload chunks.</summary>
     public void Write(ReadOnlyMemory<byte> plaintext)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var encryptedLength = _encryptor.Seal(plaintext.Length);
-        var encryptedPayload = _encryptor.Seal(plaintext.Span);
-        _stream.Write(encryptedLength, 0, encryptedLength.Length);
-        _stream.Write(encryptedPayload, 0, encryptedPayload.Length);
+
+        if (!_writeSaltSent)
+        {
+            _stream.Write(_writeSalt, 0, _writeSalt.Length);
+            _writeSaltSent = true;
+        }
+
+        if (plaintext.IsEmpty)
+        {
+            WriteChunk(ReadOnlySpan<byte>.Empty);
+            return;
+        }
+
+        var remaining = plaintext.Span;
+        while (!remaining.IsEmpty)
+        {
+            var length = Math.Min(remaining.Length, MaximumPayloadLength);
+            WriteChunk(remaining[..length]);
+            remaining = remaining[length..];
+        }
+
         _stream.Flush();
     }
 
@@ -97,21 +172,32 @@ public sealed class ShadowsocksCipher : IDisposable
     public async Task<byte[]> ReadAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        var decryptor = await GetDecryptorAsync(cancellationToken).ConfigureAwait(false);
 
         var encryptedLength = new byte[ChunkLengthSize + TagLength];
         await ReadExactlyAsync(_stream, encryptedLength, cancellationToken).ConfigureAwait(false);
-        var lengthPlain = _decryptor.Open(encryptedLength);
-        var payloadLength = BinaryPrimitives.ReadUInt16BigEndian(lengthPlain);
-        CryptographicOperations.ZeroMemory(lengthPlain);
-
-        if (payloadLength == 0)
+        var lengthPlain = decryptor.Open(encryptedLength);
+        try
         {
-            return [];
-        }
+            var payloadLength = BinaryPrimitives.ReadUInt16BigEndian(lengthPlain);
+            if (payloadLength > MaximumPayloadLength)
+            {
+                throw new CryptographicException("The Shadowsocks payload length is invalid.");
+            }
 
-        var encryptedPayload = new byte[payloadLength + TagLength];
-        await ReadExactlyAsync(_stream, encryptedPayload, cancellationToken).ConfigureAwait(false);
-        return _decryptor.Open(encryptedPayload);
+            if (payloadLength == 0)
+            {
+                return [];
+            }
+
+            var encryptedPayload = new byte[payloadLength + TagLength];
+            await ReadExactlyAsync(_stream, encryptedPayload, cancellationToken).ConfigureAwait(false);
+            return decryptor.Open(encryptedPayload);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(lengthPlain);
+        }
     }
 
     public void Dispose()
@@ -123,20 +209,69 @@ public sealed class ShadowsocksCipher : IDisposable
 
         _disposed = true;
         _encryptor.Dispose();
-        _decryptor.Dispose();
+        _decryptor?.Dispose();
+        CryptographicOperations.ZeroMemory(_masterKey);
+        CryptographicOperations.ZeroMemory(_writeSalt);
     }
 
-    private static byte[] DeriveSessionKey(byte[] key, byte[] salt) =>
+    private async Task<ShadowsocksAead> GetDecryptorAsync(CancellationToken cancellationToken)
+    {
+        if (_decryptor is not null)
+        {
+            return _decryptor;
+        }
+
+        var salt = new byte[GetSaltLength(_method)];
+        byte[]? sessionKey = null;
+        try
+        {
+            await ReadExactlyAsync(_stream, salt, cancellationToken).ConfigureAwait(false);
+            sessionKey = DeriveSessionKey(_masterKey, salt, _method);
+            var decryptor = new ShadowsocksAead(sessionKey, _method);
+            _decryptor = decryptor;
+            return decryptor;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(salt);
+            if (sessionKey is not null)
+            {
+                CryptographicOperations.ZeroMemory(sessionKey);
+            }
+        }
+    }
+
+    private void WriteChunk(ReadOnlySpan<byte> plaintext)
+    {
+        var encryptedLength = _encryptor.Seal(plaintext.Length);
+        var encryptedPayload = _encryptor.Seal(plaintext);
+        _stream.Write(encryptedLength, 0, encryptedLength.Length);
+        _stream.Write(encryptedPayload, 0, encryptedPayload.Length);
+    }
+
+    private static void ValidateMethod(string method)
+    {
+        if (!IsSupportedMethod(method))
+        {
+            throw new ArgumentException($"Unsupported Shadowsocks method: {method}.", nameof(method));
+        }
+    }
+
+    private static int GetSaltLength(string method) => method == "aes-128-gcm" ? 16 : 32;
+
+    private static int GetKeyLength(string method) => method == "aes-128-gcm" ? 16 : 32;
+
+    private static byte[] DeriveSessionKey(byte[] key, byte[] salt, string method) =>
         HKDF.DeriveKey(
             HashAlgorithmName.SHA1,
             key,
-            outputLength: 32,
+            outputLength: GetKeyLength(method),
             salt: salt,
             info: "ss-subkey"u8.ToArray());
 
     private static byte[] DeriveMasterKey(string password, string method)
     {
-        var keyLength = method == "aes-128-gcm" ? 16 : 32;
+        var keyLength = GetKeyLength(method);
         var passwordBytes = System.Text.Encoding.UTF8.GetBytes(password);
         try
         {
@@ -247,7 +382,7 @@ public sealed class ShadowsocksCipher : IDisposable
         private byte[] NextNonce()
         {
             var nonce = new byte[12];
-            BinaryPrimitives.WriteUInt64BigEndian(nonce.AsSpan(4), _counter++);
+            BinaryPrimitives.WriteUInt64LittleEndian(nonce, _counter++);
             return nonce;
         }
 

@@ -66,10 +66,15 @@ public sealed class AwsS3SyncClientFactory : IS3SyncClientFactory
 public sealed class S3SyncTransport
 {
     private readonly IS3SyncClientFactory _clientFactory;
+    private readonly int _maximumDownloadBytes;
 
-    public S3SyncTransport(IS3SyncClientFactory clientFactory)
+    public S3SyncTransport(
+        IS3SyncClientFactory clientFactory,
+        int maximumDownloadBytes = SyncPayloadReader.DefaultMaximumDownloadBytes)
     {
         _clientFactory = clientFactory ?? throw new ArgumentNullException(nameof(clientFactory));
+        SyncPayloadReader.ValidateMaximumLength(maximumDownloadBytes);
+        _maximumDownloadBytes = maximumDownloadBytes;
     }
 
     public async Task UploadAsync(S3SyncRequest request, byte[] encryptedPayload, CancellationToken cancellationToken)
@@ -96,9 +101,11 @@ public sealed class S3SyncTransport
             request.Connection.S3Bucket,
             GetObjectKey(request.Connection),
             cancellationToken).ConfigureAwait(false);
-        await using var output = new MemoryStream();
-        await response.ResponseStream.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-        return output.ToArray();
+        return await SyncPayloadReader.ReadAllAsync(
+            response.ResponseStream,
+            response.ContentLength,
+            _maximumDownloadBytes,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<bool> TestAsync(S3SyncRequest request, CancellationToken cancellationToken)

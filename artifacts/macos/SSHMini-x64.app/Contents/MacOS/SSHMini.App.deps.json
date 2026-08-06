@@ -914,6 +914,33 @@
           }
         }
       },
+      "AWSSDK.Core/4.0.100.9": {
+        "runtime": {
+          "lib/net8.0/AWSSDK.Core.dll": {
+            "assemblyVersion": "4.0.0.0",
+            "fileVersion": "4.0.100.9"
+          }
+        }
+      },
+      "AWSSDK.S3/4.0.101.7": {
+        "dependencies": {
+          "AWSSDK.Core": "4.0.100.9"
+        },
+        "runtime": {
+          "lib/net8.0/AWSSDK.S3.dll": {
+            "assemblyVersion": "4.0.0.0",
+            "fileVersion": "4.0.101.7"
+          }
+        }
+      },
+      "Blake3/3.0.2": {
+        "runtime": {
+          "lib/net8.0/Blake3.dll": {
+            "assemblyVersion": "3.0.0.0",
+            "fileVersion": "3.0.2.0"
+          }
+        }
+      },
       "HarfBuzzSharp/8.3.1.1": {
         "dependencies": {
           "HarfBuzzSharp.NativeAssets.macOS": "8.3.1.1"
@@ -968,6 +995,8 @@
       },
       "SSHMini.Core/1.0.0": {
         "dependencies": {
+          "AWSSDK.S3": "4.0.101.7",
+          "Blake3": "3.0.2",
           "SSHMini.Platform.Abstractions": "1.0.0",
           "SSHMini.Terminal": "1.0.0"
         },
@@ -1091,6 +1120,27 @@
       "sha512": "sha512-m4Ki/G5Dovnq+6QzfS0iGbK8V77Q6oTjToMLOB0CxPCCrl3Oxywh6kIjuGJDPaN6kopMmjxlNShyQf+vPYL+JA==",
       "path": "avalonia.x11/11.3.18",
       "hashPath": "avalonia.x11.11.3.18.nupkg.sha512"
+    },
+    "AWSSDK.Core/4.0.100.9": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-OPYy41jZjXwxxcYRotaq24HDrwUnVtBB/mvg1IwB9D1ICXAtHqMa1sp2hpmlVJCZwjlcrPcTCJIejInvV1vp5g==",
+      "path": "awssdk.core/4.0.100.9",
+      "hashPath": "awssdk.core.4.0.100.9.nupkg.sha512"
+    },
+    "AWSSDK.S3/4.0.101.7": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-AwS/C0HYSQRpMnv/FBvz0K4bpL++ENEm2mnzGlT32RBBdGdjrzV1oDQk4R/MurTepQjtDgtG1vwG2CaD+t7JPA==",
+      "path": "awssdk.s3/4.0.101.7",
+      "hashPath": "awssdk.s3.4.0.101.7.nupkg.sha512"
+    },
+    "Blake3/3.0.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-THvWhdj8ErSdrGamTqjshCU1ImANfr7ieKY6eFqeMsRenvXEKut9qGm5/MA4SUk8IYvAahf67jSh0yVj9jTPzg==",
+      "path": "blake3/3.0.2",
+      "hashPath": "blake3.3.0.2.nupkg.sha512"
     },
     "HarfBuzzSharp/8.3.1.1": {
       "type": "package",

@@ -119,10 +119,14 @@ public sealed class ConfigurationImportExportService
             });
         }
 
-        await _serverRepository.SaveAsync(result.Profiles, cancellationToken).ConfigureAwait(false);
-        await _groupRepository.SaveAsync(nextGroups, cancellationToken).ConfigureAwait(false);
-        await _commandRepository.SaveAsync(nextCommands, cancellationToken).ConfigureAwait(false);
-        await _settingsRepository.SaveAsync(ToAppSettings(export.Settings), cancellationToken).ConfigureAwait(false);
+        await _configurationStore.SaveManyAsync(
+        [
+            new ConfigurationFileWrite("servers.json", result.Profiles),
+            new ConfigurationFileWrite("groups.json", nextGroups),
+            new ConfigurationFileWrite("commands.json", nextCommands),
+            new ConfigurationFileWrite("settings.json", ToAppSettings(export.Settings))
+        ],
+        cancellationToken).ConfigureAwait(false);
 
         return new ConfigurationImportResult(
             result.AddedServerCount,
@@ -418,6 +422,7 @@ public sealed class ConfigurationImportExportService
                         var index = _profiles.FindIndex(profile => string.Equals(profile.Id, entry.Existing.Id, StringComparison.Ordinal));
                         var replacement = entry.Source.Clone();
                         replacement.Id = entry.Existing.Id;
+                        replacement.Password = entry.Existing.Password;
                         _profiles[index] = replacement;
                         overwritten++;
                         break;

@@ -65,6 +65,13 @@ public sealed class McpProtocolServer
             }
 
             var methodName = method.GetString()!;
+            if (methodName == "tools/call" && (!hasId || requestId.ValueKind == JsonValueKind.Null))
+            {
+                return hasId
+                    ? SerializeError(null, -32600, "tools/call requires a string or number request id.")
+                    : null;
+            }
+
             var parameters = request.TryGetProperty("params", out var suppliedParameters)
                 ? suppliedParameters
                 : default;

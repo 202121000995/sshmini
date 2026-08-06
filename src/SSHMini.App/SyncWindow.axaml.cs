@@ -13,6 +13,7 @@ public partial class SyncWindow : Window
     private readonly TextBox _webDavPasswordInput;
     private readonly TextBox _s3AccessKeyInput;
     private readonly TextBox _s3SecretKeyInput;
+    private readonly TextBox _s3SessionTokenInput;
     private readonly TextBox _archivePasswordInput;
     private readonly IReadOnlyDictionary<string, SyncRemoteCredentials> _savedCredentials;
 
@@ -30,6 +31,7 @@ public partial class SyncWindow : Window
         _webDavPasswordInput = this.FindControl<TextBox>("WebDavPasswordInput") ?? throw new InvalidOperationException("WebDAV 密码控件未加载。");
         _s3AccessKeyInput = this.FindControl<TextBox>("S3AccessKeyInput") ?? throw new InvalidOperationException("S3 Access Key 控件未加载。");
         _s3SecretKeyInput = this.FindControl<TextBox>("S3SecretKeyInput") ?? throw new InvalidOperationException("S3 Secret Key 控件未加载。");
+        _s3SessionTokenInput = this.FindControl<TextBox>("S3SessionTokenInput") ?? throw new InvalidOperationException("S3 Session Token 控件未加载。");
         _archivePasswordInput = this.FindControl<TextBox>("ArchivePasswordInput") ?? throw new InvalidOperationException("同步密码控件未加载。");
         SavedConnections = savedConnections.Select(SyncRemoteRepository.Clone).ToList();
         _savedCredentials = savedCredentials.ToDictionary(static pair => pair.Key, static pair => pair.Value.Clone(), StringComparer.Ordinal);
@@ -112,7 +114,8 @@ public partial class SyncWindow : Window
         var s3Request = new S3SyncRequest(
             connection,
             _s3AccessKeyInput.Text ?? string.Empty,
-            _s3SecretKeyInput.Text ?? string.Empty);
+            _s3SecretKeyInput.Text ?? string.Empty,
+            _s3SessionTokenInput.Text);
         return await new S3SyncTransport(new AwsS3SyncClientFactory()).TestAsync(s3Request, cancellationToken);
     }
 
@@ -130,7 +133,8 @@ public partial class SyncWindow : Window
             _webDavUsernameInput.Text,
             _webDavPasswordInput.Text,
             _s3AccessKeyInput.Text,
-            _s3SecretKeyInput.Text));
+            _s3SecretKeyInput.Text,
+            _s3SessionTokenInput.Text));
     }
 
     private bool TryValidate(out SyncRemoteConnection? connection, out string? archivePassword)
@@ -213,6 +217,7 @@ public partial class SyncWindow : Window
         _webDavPasswordInput.Text = credentials.WebDavPassword;
         _s3AccessKeyInput.Text = credentials.S3AccessKeyId;
         _s3SecretKeyInput.Text = credentials.S3SecretAccessKey;
+        _s3SessionTokenInput.Text = credentials.S3SessionToken;
         _archivePasswordInput.Text = credentials.ArchivePassword;
     }
 
@@ -235,4 +240,5 @@ public sealed record SyncWindowResult(
     string? WebDavUsername,
     string? WebDavPassword,
     string? S3AccessKeyId,
-    string? S3SecretAccessKey);
+    string? S3SecretAccessKey,
+    string? S3SessionToken);

@@ -59,7 +59,7 @@ public sealed class SftpFileManager : IAsyncDisposable
 
     public async Task UploadAsync(string localPath, string remoteDirectory, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(localPath);
+        ValidateLocalPath(localPath);
         ValidateRemotePath(remoteDirectory);
         if (!File.Exists(localPath))
         {
@@ -73,7 +73,7 @@ public sealed class SftpFileManager : IAsyncDisposable
     public async Task DownloadAsync(string remotePath, string localPath, CancellationToken cancellationToken)
     {
         ValidateRemotePath(remotePath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(localPath);
+        ValidateLocalPath(localPath);
         var output = await ExecuteCommandAsync($"get -p {Quote(remotePath)} {Quote(localPath)}", cancellationToken).ConfigureAwait(false);
         ThrowIfSftpFailed(output);
     }
@@ -176,6 +176,11 @@ public sealed class SftpFileManager : IAsyncDisposable
                 return;
             }
 
+            if (_terminal is not null)
+            {
+                await CloseCoreAsync().ConfigureAwait(false);
+            }
+
             var terminal = _terminalFactory.Create();
             var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _passwordAttempted = false;
@@ -233,16 +238,21 @@ public sealed class SftpFileManager : IAsyncDisposable
             _promptTail.Clear();
         }
 
-        if (terminal is null)
-        {
-            return;
-        }
-
-        terminal.OutputReceived -= OnTerminalOutput;
-        terminal.ProcessExited -= OnTerminalExited;
         try
         {
-            await terminal.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            if (terminal is not null)
+            {
+                terminal.OutputReceived -= OnTerminalOutput;
+                terminal.ProcessExited -= OnTerminalExited;
+                try
+                {
+                    await terminal.StopAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await terminal.DisposeAsync().ConfigureAwait(false);
+                }
+            }
         }
         finally
         {
@@ -252,8 +262,6 @@ public sealed class SftpFileManager : IAsyncDisposable
             {
                 await bridge.DisposeAsync().ConfigureAwait(false);
             }
-
-            await terminal.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -307,6 +315,35 @@ public sealed class SftpFileManager : IAsyncDisposable
             _connectionCompletion = null;
             _commandCompletion = null;
         }
+
+        _ = CloseAfterExitAsync(sender as IPseudoTerminal);
+    }
+
+    private async Task CloseAfterExitAsync(IPseudoTerminal? exitedTerminal)
+    {
+        try
+        {
+            await _operationLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (exitedTerminal is not null && ReferenceEquals(_terminal, exitedTerminal))
+                {
+                    await CloseCoreAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposal won the race with the process-exit callback.
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Trace.TraceError($"SFTP process-exit cleanup failed: {exception.GetType().Name}.");
+        }
     }
 
     private async Task SendTransientPasswordAsync()
@@ -329,6 +366,15 @@ public sealed class SftpFileManager : IAsyncDisposable
     }
 
     private static string Quote(string value) => $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+
+    private static void ValidateLocalPath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (path.IndexOf('\0') >= 0 || path.Contains('\n') || path.Contains('\r'))
+        {
+            throw new ArgumentException("Local paths cannot contain control characters.", nameof(path));
+        }
+    }
 
     private static void ValidateRemotePath(string path)
     {

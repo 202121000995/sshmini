@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using SSHMini.Core.Models;
 using SSHMini.Core.Services;
@@ -33,6 +36,58 @@ public sealed class SshSessionTransientPasswordTests
         Assert.Equal(["one-time-password", "\r"], terminal.Writes.Select(Encoding.UTF8.GetString));
     }
 
+    [Fact]
+    public async Task DisposeAsync_ReleasesProxyBridgeAfterNaturalExit()
+    {
+        var terminal = new FakePseudoTerminal();
+        var session = new SshSession(
+            new ServerProfile
+            {
+                Name = "Test",
+                Host = "ssh.example.test",
+                Username = "deploy",
+                AuthType = AuthType.SshAgent
+            },
+            terminal,
+            "/usr/bin/ssh",
+            connectionOptions: new SshConnectionOptions(
+                Proxy: new ResolvedProxy.Network(ProxyType.Socks5, "127.0.0.1", 1080, "user", "password")));
+
+        await session.ConnectAsync(CancellationToken.None);
+        var port = GetBridgePort(terminal.Arguments);
+        terminal.EmitExit(0);
+        await WaitForBridgeToCloseAsync(port);
+        await session.DisposeAsync();
+    }
+
+    private static int GetBridgePort(IReadOnlyList<string> arguments)
+    {
+        var proxyCommand = arguments.Single(argument => argument.StartsWith("ProxyCommand=nc ", StringComparison.Ordinal));
+        var endpoint = proxyCommand.Split(' ', StringSplitOptions.RemoveEmptyEntries)[4];
+        return int.Parse(endpoint[(endpoint.LastIndexOf(':') + 1)..], CultureInfo.InvariantCulture);
+    }
+
+    private static async Task WaitForBridgeToCloseAsync(int port)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(2);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            using var client = new TcpClient();
+            try
+            {
+                await client.ConnectAsync(IPAddress.Loopback, port);
+            }
+            catch (SocketException)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        throw new TimeoutException("The proxy bridge listener remained open after the terminal exited.");
+    }
+
     private sealed class FakePseudoTerminal : IPseudoTerminal
     {
         public event EventHandler<ReadOnlyMemory<byte>>? OutputReceived;
@@ -40,6 +95,8 @@ public sealed class SshSessionTransientPasswordTests
         public event EventHandler<int>? ProcessExited;
 
         public List<byte[]> Writes { get; } = [];
+
+        public IReadOnlyList<string> Arguments { get; private set; } = [];
 
         public TaskCompletionSource PasswordWritten { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -56,6 +113,7 @@ public sealed class SshSessionTransientPasswordTests
             CancellationToken cancellationToken)
         {
             IsRunning = true;
+            Arguments = arguments.ToArray();
             return Task.CompletedTask;
         }
 
@@ -76,13 +134,18 @@ public sealed class SshSessionTransientPasswordTests
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
-            IsRunning = false;
-            ProcessExited?.Invoke(this, 0);
+            EmitExit(0);
             return Task.CompletedTask;
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
         public void EmitOutput(string value) => OutputReceived?.Invoke(this, Encoding.UTF8.GetBytes(value));
+
+        public void EmitExit(int exitCode)
+        {
+            IsRunning = false;
+            ProcessExited?.Invoke(this, exitCode);
+        }
     }
 }

@@ -110,6 +110,30 @@ public sealed class McpProtocolServerTests
         }
     }
 
+    [Fact]
+    public async Task ToolsCallWithoutRequestId_DoesNotExecuteTheTool()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            var notification = """{"jsonrpc":"2.0","method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Production","host":"ssh.example.test","port":22,"username":"root","auth_type":"ssh_agent"}}}""";
+            Assert.Null(await server.HandleLineAsync(notification, CancellationToken.None));
+            Assert.False(File.Exists(Path.Combine(directory, "servers.json")));
+
+            using var nullId = JsonDocument.Parse(await SendAsync(server, notification.Replace("\"method\"", "\"id\":null,\"method\"", StringComparison.Ordinal)));
+            Assert.Equal(-32600, nullId.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.False(File.Exists(Path.Combine(directory, "servers.json")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static async Task<string> SendAsync(McpProtocolServer server, string message)
     {
         var response = await server.HandleLineAsync(message, CancellationToken.None);

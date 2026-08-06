@@ -221,6 +221,7 @@ public partial class MainWindow : Window
                 WebDavPassword = result.WebDavPassword,
                 S3AccessKeyId = result.S3AccessKeyId,
                 S3SecretAccessKey = result.S3SecretAccessKey,
+                S3SessionToken = result.S3SessionToken,
                 ArchivePassword = result.ArchivePassword
             },
             _syncMasterPassword!,
@@ -503,7 +504,8 @@ public partial class MainWindow : Window
         var s3Request = new S3SyncRequest(
             connection,
             credentials.S3AccessKeyId ?? string.Empty,
-            credentials.S3SecretAccessKey ?? string.Empty);
+            credentials.S3SecretAccessKey ?? string.Empty,
+            credentials.S3SessionToken);
         await new S3SyncTransport(new AwsS3SyncClientFactory()).UploadAsync(s3Request, payload, cancellationToken);
     }
 
@@ -522,7 +524,8 @@ public partial class MainWindow : Window
         var s3Request = new S3SyncRequest(
             connection,
             credentials.S3AccessKeyId ?? string.Empty,
-            credentials.S3SecretAccessKey ?? string.Empty);
+            credentials.S3SecretAccessKey ?? string.Empty,
+            credentials.S3SessionToken);
         return await new S3SyncTransport(new AwsS3SyncClientFactory()).DownloadAsync(s3Request, cancellationToken);
     }
 

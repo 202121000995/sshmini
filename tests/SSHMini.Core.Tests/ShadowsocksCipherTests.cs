@@ -25,16 +25,16 @@ public sealed class ShadowsocksCipherTests
             var clientStream = client.GetStream();
             var serverStream = server.GetStream();
 
-            using var serverCipher = ShadowsocksCipher.Create(serverStream, "secret", method);
-            using var clientCipher = ShadowsocksCipher.Open(clientStream, "secret", method);
+            using var clientCipher = ShadowsocksCipher.Create(clientStream, "secret", method);
+            using var serverCipher = ShadowsocksCipher.Open(serverStream, "secret", method);
 
-            serverCipher.Write("hello from server"u8.ToArray());
-            var serverToClient = clientCipher.Read();
-            Assert.Equal("hello from server", Encoding.UTF8.GetString(serverToClient));
-
-            clientCipher.Write("reply from client"u8.ToArray());
+            clientCipher.Write("hello from client"u8.ToArray());
             var clientToServer = serverCipher.Read();
-            Assert.Equal("reply from client", Encoding.UTF8.GetString(clientToServer));
+            Assert.Equal("hello from client", Encoding.UTF8.GetString(clientToServer));
+
+            serverCipher.Write("reply from server"u8.ToArray());
+            var serverToClient = clientCipher.Read();
+            Assert.Equal("reply from server", Encoding.UTF8.GetString(serverToClient));
         }
         finally
         {
