@@ -3,6 +3,7 @@ bin/
 obj/
 *.user
 *.suo
+TestResults/
 
 # macOS app bundles and published output
 artifacts/
