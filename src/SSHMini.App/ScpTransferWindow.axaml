@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SSHMini.App.Controls"
+        x:Class="SSHMini.App.ScpTransferWindow"
+        Width="780"
+        Height="620"
+        MinWidth="620"
+        MinHeight="460"
+        Closing="OnClosing">
+  <Grid Margin="18" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="10">
+    <TextBlock x:Name="ServerTextBlock" FontSize="16" FontWeight="SemiBold" />
+    <Grid Grid.Row="1" ColumnDefinitions="80,*,Auto" ColumnSpacing="8">
+      <TextBlock x:Name="LocalLabel" VerticalAlignment="Center" />
+      <TextBox x:Name="LocalPathTextBox" Grid.Column="1" />
+      <Button x:Name="ChooseLocalButton" Grid.Column="2" Click="OnChooseLocalClick" />
+    </Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="80,*" ColumnSpacing="8">
+      <TextBlock x:Name="RemoteLabel" VerticalAlignment="Center" />
+      <TextBox x:Name="RemotePathTextBox" Grid.Column="1" />
+    </Grid>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <ProgressBar x:Name="TransferProgressBar" IsIndeterminate="True" IsVisible="False" VerticalAlignment="Center" />
+      <TextBlock x:Name="TransferStatusTextBlock" Grid.Column="1" VerticalAlignment="Center" />
+    </Grid>
+    <controls:TerminalControl x:Name="TransferTerminal"
+                              Grid.Row="4"
+                              InputEncoded="OnTerminalInput"
+                              TerminalSizeChanged="OnTerminalSizeChanged"
+                              PasteRequested="OnTerminalPasteRequested" />
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="StartButton" Click="OnStartClick" />
+      <Button x:Name="CancelButton" Content="取消传输" Click="OnCancelClick" IsEnabled="False" />
+      <Button Content="关闭" Click="OnCloseClick" />
+    </StackPanel>
+  </Grid>
+</Window>

@@ -1,0 +1,101 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SSHMini.App.SettingsWindow"
+        Title="设置"
+        Width="580"
+        Height="690"
+        MinWidth="480"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Grid.Row="0" Margin="20">
+      <StackPanel Spacing="20">
+        <StackPanel Spacing="10">
+          <TextBlock Text="外观" FontSize="16" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto" ColumnSpacing="12">
+            <TextBlock Grid.Column="0" Text="主题" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1"
+                      ItemsSource="{Binding Themes}"
+                      SelectedValue="{Binding Settings.Theme}"
+                      SelectedValueBinding="{Binding Value}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="10">
+          <TextBlock Text="终端" FontSize="16" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="12">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="终端字体" VerticalAlignment="Center" />
+            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Settings.TerminalFont, UpdateSourceTrigger=PropertyChanged}" Watermark="系统等宽字体" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="字体大小" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="8" Maximum="32" Value="{Binding Settings.TerminalFontSize}" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="行高" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0.9" Maximum="2" Increment="0.1" Value="{Binding Settings.TerminalLineHeight}" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="回滚行数" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="3"
+                      Grid.Column="1"
+                      ItemsSource="{Binding ScrollbackOptions}"
+                      SelectedValue="{Binding Settings.ScrollbackLines}"
+                      SelectedValueBinding="{Binding Value}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="光标样式" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="4"
+                      Grid.Column="1"
+                      ItemsSource="{Binding CursorStyles}"
+                      SelectedValue="{Binding Settings.CursorStyle}"
+                      SelectedValueBinding="{Binding Value}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <CheckBox Grid.Row="5" Grid.Column="1" Content="光标闪烁" IsChecked="{Binding Settings.CursorBlink}" />
+          </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="10">
+          <TextBlock Text="连接" FontSize="16" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="12">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="保活间隔（秒）" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="0" Grid.Column="1" Minimum="1" Maximum="3600" Value="{Binding Settings.ServerAliveIntervalSeconds}" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="保活失败次数" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="100" Value="{Binding Settings.ServerAliveCountMax}" />
+          </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="10">
+          <TextBlock Text="行为" FontSize="16" FontWeight="SemiBold" />
+          <StackPanel Margin="150,0,0,0" Spacing="8">
+            <CheckBox Content="粘贴多行文本前确认" IsChecked="{Binding Settings.ConfirmMultilinePaste}" />
+            <CheckBox Content="启动时显示最近连接" IsChecked="{Binding Settings.ShowRecentServersOnStartup}" />
+            <CheckBox Content="双击连接服务器" IsChecked="{Binding Settings.ConnectOnDoubleClick}" />
+            <CheckBox Content="关闭窗口时退出应用" IsChecked="{Binding Settings.CloseWindowExits}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" Padding="20,12" BorderBrush="#D1D5DB" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
+        <Button Content="保存" IsDefault="True" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

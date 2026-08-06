@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SSHMini.App.Controls"
+        x:Class="SSHMini.App.PtyTestWindow"
+        Title="PTY 测试"
+        Width="860"
+        Height="560"
+        MinWidth="540"
+        MinHeight="360"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock x:Name="StatusText" Text="已停止" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="启动 zsh" Click="OnStartClick" />
+      <Button Grid.Column="2" Content="停止" Click="OnStopClick" />
+    </Grid>
+    <controls:TerminalControl x:Name="TerminalView" Grid.Row="1" />
+  </Grid>
+</Window>

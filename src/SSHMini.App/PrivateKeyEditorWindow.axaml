@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SSHMini.App.PrivateKeyEditorWindow"
+        Width="700"
+        MinWidth="560"
+        Height="600"
+        MinHeight="460"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" Margin="24">
+    <ScrollViewer Grid.Row="0">
+      <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="88,*" RowSpacing="16" ColumnSpacing="16">
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="名称" VerticalAlignment="Center" />
+        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditableIdentity.Name, UpdateSourceTrigger=PropertyChanged}" Watermark="例如：生产 ED25519" />
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="来源" VerticalAlignment="Center" />
+        <ComboBox x:Name="SourceTypeSelector"
+                  Grid.Row="1"
+                  Grid.Column="1"
+                  HorizontalAlignment="Left"
+                  MinWidth="160"
+                  ItemsSource="{Binding SourceTypes}"
+                  SelectedValue="{Binding EditableIdentity.SourceType}"
+                  SelectedValueBinding="{Binding Value}"
+                  SelectionChanged="OnSourceTypeChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding DisplayName}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Grid x:Name="FileSourcePanel" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="88,*,Auto" ColumnSpacing="16">
+          <TextBlock Grid.Column="0" Text="私钥文件" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" Text="{Binding EditableIdentity.PrivateKeyPath, UpdateSourceTrigger=PropertyChanged}" Watermark="选择本机私钥文件" />
+          <Button Grid.Column="2" Content="选择文件" Click="OnChooseFileClick" />
+        </Grid>
+
+        <Grid x:Name="TextSourcePanel" Grid.Row="2" Grid.ColumnSpan="2" RowDefinitions="Auto,*" ColumnDefinitions="88,*" ColumnSpacing="16" IsVisible="False">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="私钥文本" VerticalAlignment="Top" />
+          <TextBox x:Name="KeyTextInput"
+                   Grid.Row="0"
+                   Grid.Column="1"
+                   FontFamily="Menlo, Monaco, Cascadia Mono, Consolas"
+                   FontSize="12"
+                   AcceptsReturn="True"
+                   TextWrapping="NoWrap"
+                   MinHeight="280"
+                   Watermark="粘贴 OpenSSH 私钥文本" />
+        </Grid>
+      </Grid>
+    </ScrollViewer>
+    <Border Grid.Row="1" Margin="0,24,0,0" Padding="0,14,0,0" BorderBrush="#DDE3E8" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
+        <Button Classes="primary" Content="保存" IsDefault="True" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

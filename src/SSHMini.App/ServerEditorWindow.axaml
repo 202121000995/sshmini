@@ -1,0 +1,125 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SSHMini.App.ServerEditorWindow"
+        Width="540"
+        MinWidth="420"
+        Height="600"
+        MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        Title="服务器">
+  <Grid RowDefinitions="*,Auto">
+    <TabControl Grid.Row="0" Margin="20">
+      <TabItem Header="连接">
+        <ScrollViewer>
+          <Grid Margin="0,16" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="145,*" RowSpacing="12" ColumnSpacing="12">
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="名称" VerticalAlignment="Center" />
+        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Profile.Name, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="主机" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Profile.Host, UpdateSourceTrigger=PropertyChanged}" Watermark="域名、IPv4 或 IPv6" />
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="端口" VerticalAlignment="Center" />
+        <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="65535" Value="{Binding Profile.Port}" />
+
+        <TextBlock Grid.Row="3" Grid.Column="0" Text="用户名" VerticalAlignment="Center" />
+        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Profile.Username, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Grid.Row="4" Grid.Column="0" Text="认证方式" VerticalAlignment="Center" />
+        <ComboBox Grid.Row="4"
+                  x:Name="AuthenticationTypeSelector"
+                  Grid.Column="1"
+                  ItemsSource="{Binding AuthTypes}"
+                  SelectedValue="{Binding Profile.AuthType}"
+                  SelectedValueBinding="{Binding Value}"
+                  SelectionChanged="OnAuthenticationTypeChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding DisplayName}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Grid x:Name="PrivateKeyAuthenticationPanel" Grid.Row="5" Grid.ColumnSpan="2" ColumnDefinitions="145,*" ColumnSpacing="12" IsVisible="False">
+          <TextBlock Grid.Column="0" Text="私钥认证" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1"
+                    ItemsSource="{Binding PrivateKeys}"
+                    SelectedValue="{Binding Profile.PrivateKeyPath}"
+                    SelectedValueBinding="{Binding Path}"
+                    Width="300"
+                    HorizontalAlignment="Left">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+
+        <Grid x:Name="PasswordAuthenticationPanel" Grid.Row="6" Grid.ColumnSpan="2" ColumnDefinitions="145,*" ColumnSpacing="12" IsVisible="False">
+          <TextBlock Grid.Column="0" Text="密码" VerticalAlignment="Center" />
+          <TextBox x:Name="PasswordInput" Grid.Column="1" Watermark="本机明文保存" />
+        </Grid>
+
+        <TextBlock Grid.Row="7" Grid.Column="0" Text="分组" VerticalAlignment="Center" />
+        <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding GroupNames}" SelectedItem="{Binding Profile.Group}" />
+
+        <TextBlock Grid.Row="8" Grid.Column="0" Text="备注" VerticalAlignment="Top" />
+        <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding Profile.Remarks, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="代理">
+        <Grid Margin="0,24" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="145,*" RowSpacing="16" ColumnSpacing="12">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="代理方式" VerticalAlignment="Center" />
+          <ComboBox x:Name="ProxyModeSelector"
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    ItemsSource="{Binding ProxyModes}"
+                    SelectedValue="{Binding Profile.ProxyMode}"
+                    SelectedValueBinding="{Binding Value}"
+                    SelectionChanged="OnProxyModeChanged">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding DisplayName}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <Grid x:Name="ManagedProxyPanel" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="145,*" ColumnSpacing="12" IsVisible="False">
+            <TextBlock Grid.Column="0" Text="已保存代理" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1"
+                      ItemsSource="{Binding ManagedProxies}"
+                      SelectedValue="{Binding Profile.ManagedProxyId}"
+                      SelectedValueBinding="{Binding Id}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid x:Name="JumpHostPanel" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="145,*" ColumnSpacing="12" IsVisible="False">
+            <TextBlock Grid.Column="0" Text="跳板服务器" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1"
+                      ItemsSource="{Binding JumpHosts}"
+                      SelectedValue="{Binding Profile.JumpHostServerId}"
+                      SelectedValueBinding="{Binding Id}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </Grid>
+      </TabItem>
+    </TabControl>
+    <Border Grid.Row="1" Padding="20,12" BorderBrush="#D1D5DB" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
+        <Button Content="保存" IsDefault="True" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

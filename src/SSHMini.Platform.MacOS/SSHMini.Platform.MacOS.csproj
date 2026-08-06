@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NativePtyHelperPath>$(MSBuildProjectDirectory)/bin/$(Configuration)/$(TargetFramework)/libsshmini_pty.dylib</NativePtyHelperPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SSHMini.Platform.Abstractions/SSHMini.Platform.Abstractions.csproj" />
+  </ItemGroup>
+  <Target Name="BuildNativePtyHelper"
+          BeforeTargets="CoreCompile"
+          Inputs="$(MSBuildProjectDirectory)/Native/sshmini_pty.c"
+          Outputs="$(NativePtyHelperPath)"
+          Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <MakeDir Directories="$(OutDir)" />
+    <Exec Command="xcrun --sdk macosx clang -dynamiclib -arch arm64 -arch x86_64 -fvisibility=hidden -o &quot;$(NativePtyHelperPath)&quot; &quot;$(MSBuildProjectDirectory)/Native/sshmini_pty.c&quot; -lutil" />
+  </Target>
+</Project>

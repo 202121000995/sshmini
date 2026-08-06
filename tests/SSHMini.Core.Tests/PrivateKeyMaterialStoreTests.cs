@@ -1,0 +1,53 @@
+using SSHMini.Core.Services;
+
+namespace SSHMini.Core.Tests;
+
+public sealed class PrivateKeyMaterialStoreTests
+{
+    [Fact]
+    public async Task SaveTextAsync_WritesAndReadsOwnerRestrictedManagedKeyFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new PrivateKeyMaterialStore(directory);
+            var path = await store.SaveTextAsync("identity-1", "test-private-key", CancellationToken.None);
+
+            Assert.True(File.Exists(path));
+            Assert.Equal("test-private-key", await store.ReadTextAsync(path, CancellationToken.None));
+            if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task DeleteManagedFile_DoesNotDeleteExternalFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new PrivateKeyMaterialStore(directory);
+            var managedPath = await store.SaveTextAsync("identity-1", "test-private-key", CancellationToken.None);
+            var externalPath = Path.Combine(directory, "external.key");
+            await File.WriteAllTextAsync(externalPath, "external-key", CancellationToken.None);
+
+            store.DeleteManagedFile(managedPath);
+            store.DeleteManagedFile(externalPath);
+
+            Assert.False(File.Exists(managedPath));
+            Assert.True(File.Exists(externalPath));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}

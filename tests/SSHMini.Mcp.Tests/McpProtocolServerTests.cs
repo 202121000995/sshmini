@@ -1,0 +1,125 @@
+using System.Text.Json;
+using SSHMini.Mcp;
+
+namespace SSHMini.Mcp.Tests;
+
+public sealed class McpProtocolServerTests
+{
+    [Fact]
+    public async Task ProtocolSmokeTest_InitializesListsToolsAndRedactsPasswords()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory));
+
+            using var initialize = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"""));
+            Assert.Equal("2.0", initialize.RootElement.GetProperty("jsonrpc").GetString());
+            Assert.Equal("2025-03-26", initialize.RootElement.GetProperty("result").GetProperty("protocolVersion").GetString());
+
+            Assert.Null(await server.HandleLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""", CancellationToken.None));
+
+            using var tools = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}"""));
+            var toolNames = tools.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).ToList();
+            Assert.Contains("upsert_server", toolNames);
+            Assert.Contains("list_proxies", toolNames);
+            Assert.Contains("upsert_proxy", toolNames);
+            Assert.Contains("delete_proxy", toolNames);
+            Assert.Contains("add_private_key_file", toolNames);
+
+            using var upsertProxy = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"upsert_proxy","arguments":{"name":"Build proxy","type":"socks5","host":"proxy.example.test","port":1080}}}"""));
+            var proxy = ReadToolContent(upsertProxy).GetProperty("proxy");
+            var proxyId = proxy.GetProperty("id").GetString();
+            Assert.NotNull(proxyId);
+            Assert.Equal("socks5", proxy.GetProperty("type").GetString());
+
+            using var listedProxies = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_proxies","arguments":{}}}"""));
+            var listedProxy = ReadToolContent(listedProxies).GetProperty("proxies")[0];
+            Assert.Equal(["id", "name", "type", "host", "port"], listedProxy.EnumerateObject().Select(property => property.Name).ToArray());
+            Assert.Equal("Build proxy", listedProxy.GetProperty("name").GetString());
+            Assert.Equal("socks5", listedProxy.GetProperty("type").GetString());
+
+            var proxyIdJson = JsonSerializer.Serialize(proxyId);
+            var upsertServerRequest = """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Production","host":"ssh.example.test","port":22,"username":"root","auth_type":"password","password":"not-a-secret-to-return","proxy_mode":"managed","managed_proxy_id": """ + proxyIdJson + """}}}""";
+            using var upsert = JsonDocument.Parse(await SendAsync(server, upsertServerRequest));
+            var serverId = ReadToolContent(upsert).GetProperty("server").GetProperty("id").GetString();
+            Assert.NotNull(serverId);
+            Assert.Equal("managed", ReadToolContent(upsert).GetProperty("server").GetProperty("proxyMode").GetString());
+            Assert.Equal(proxyId, ReadToolContent(upsert).GetProperty("server").GetProperty("managedProxyId").GetString());
+            Assert.Equal(JsonValueKind.Null, ReadToolContent(upsert).GetProperty("server").GetProperty("jumpHostServerId").ValueKind);
+
+            using var listed = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_servers","arguments":{}}}"""));
+            var content = ReadToolContent(listed);
+            var listedServer = content.GetProperty("servers")[0];
+            Assert.Equal("[redacted]", listedServer.GetProperty("password").GetString());
+            Assert.Equal("managed", listedServer.GetProperty("proxyMode").GetString());
+            Assert.Equal(proxyId, listedServer.GetProperty("managedProxyId").GetString());
+            Assert.DoesNotContain("not-a-secret-to-return", listed.RootElement.GetRawText(), StringComparison.Ordinal);
+
+            var persisted = await File.ReadAllTextAsync(Path.Combine(directory, "servers.json"));
+            Assert.Contains("not-a-secret-to-return", persisted, StringComparison.Ordinal);
+            Assert.Contains("managedProxyId", persisted, StringComparison.Ordinal);
+            Assert.Contains(proxyId, persisted, StringComparison.Ordinal);
+
+            using var unknown = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":7,"method":"not/a/method"}"""));
+            Assert.Equal(-32601, unknown.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.False(unknown.RootElement.TryGetProperty("result", out _));
+
+            using var malformed = JsonDocument.Parse(await SendAsync(server, "{"));
+            Assert.Equal(-32700, malformed.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.False(malformed.RootElement.TryGetProperty("result", out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AddPrivateKeyFile_DoesNotReadOrReturnKeyMaterial()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var keyPath = Path.Combine(directory, "id_test");
+        await File.WriteAllTextAsync(keyPath, "private-key-material");
+        try
+        {
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            var keyPathJson = JsonSerializer.Serialize(keyPath);
+            var request = """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"add_private_key_file","arguments":{"name":"test key","private_key_path": """ + keyPathJson + """}}}""";
+            using var added = JsonDocument.Parse(await SendAsync(server, request));
+            Assert.DoesNotContain("private-key-material", added.RootElement.GetRawText(), StringComparison.Ordinal);
+
+            var upsertServerRequest = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Key server","host":"key.example.test","port":22,"username":"root","auth_type":"private_key","private_key_path": """ + keyPathJson + """}}}""";
+            using var upsertServer = JsonDocument.Parse(await SendAsync(server, upsertServerRequest));
+            Assert.DoesNotContain("private-key-material", upsertServer.RootElement.GetRawText(), StringComparison.Ordinal);
+
+            using var listed = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_private_keys","arguments":{}}}"""));
+            Assert.DoesNotContain("private-key-material", listed.RootElement.GetRawText(), StringComparison.Ordinal);
+            Assert.Equal("file", ReadToolContent(listed).GetProperty("privateKeys")[0].GetProperty("sourceType").GetString());
+
+            using var listedServers = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_servers","arguments":{}}}"""));
+            Assert.DoesNotContain("private-key-material", listedServers.RootElement.GetRawText(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static async Task<string> SendAsync(McpProtocolServer server, string message)
+    {
+        var response = await server.HandleLineAsync(message, CancellationToken.None);
+        return Assert.IsType<string>(response);
+    }
+
+    private static JsonElement ReadToolContent(JsonDocument response)
+    {
+        var text = response.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString();
+        using var content = JsonDocument.Parse(Assert.IsType<string>(text));
+        return content.RootElement.Clone();
+    }
+}

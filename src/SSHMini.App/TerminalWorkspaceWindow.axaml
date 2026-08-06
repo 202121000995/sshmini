@@ -1,0 +1,190 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SSHMini.App.Controls"
+        x:Class="SSHMini.App.TerminalWorkspaceWindow"
+        Width="1280"
+        Height="820"
+        MinWidth="900"
+        MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Title="{Binding WindowTitle}">
+  <Grid ColumnDefinitions="172,*" Background="#10161B">
+    <Border Grid.Column="0" Background="#161F26" BorderBrush="#2D3A43" BorderThickness="0,0,1,0" Padding="8">
+      <ListBox Classes="terminalTabs"
+               ItemsSource="{Binding Workspaces}"
+               SelectedItem="{Binding SelectedWorkspace}"
+               BorderThickness="0"
+               Background="Transparent">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid Height="38" ColumnDefinitions="*,22" ColumnSpacing="4" Margin="0,2">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock Text="{Binding ServerName}" Foreground="#D6E1E7" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Session.State}" Foreground="#8EA1AD" FontSize="10" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="tabClose"
+                      Width="20"
+                      Height="20"
+                      Padding="0"
+                      Content="×"
+                      ToolTip.Tip="关闭会话"
+                      Click="OnCloseSessionClick" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <ContentControl Grid.Column="1" Content="{Binding SelectedWorkspace}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate>
+          <Grid RowDefinitions="40,*" Background="{Binding TerminalBackground}">
+            <Border Grid.Row="0" Background="{Binding HeaderBackground}" BorderBrush="{Binding TerminalBorder}" BorderThickness="0,0,0,1" Padding="12,0">
+              <Grid ColumnDefinitions="22,Auto,165,*,Auto,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                <Border Grid.Column="0" Width="20" Height="20" Background="#0F766E" CornerRadius="4">
+                  <TextBlock Text="&gt;" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding ServerName}" Foreground="{Binding PrimaryText}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBox Grid.Column="2"
+                         Height="26"
+                         Text="{Binding QuickCommandSearchText, UpdateSourceTrigger=PropertyChanged}"
+                         Watermark="搜索命令" />
+                <ComboBox Grid.Column="3"
+                          Height="26"
+                          ItemsSource="{Binding Commands}"
+                          SelectedItem="{Binding SelectedQuickCommand}"
+                          HorizontalContentAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="120,*" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding Command}" FontFamily="Menlo, Monaco, Cascadia Mono, Consolas" FontSize="11" TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="4"
+                        Height="26"
+                        Padding="7,2"
+                        Content="执行"
+                        Background="{Binding CommandBackground}"
+                        BorderBrush="{Binding CommandBorder}"
+                        Foreground="{Binding CommandText}"
+                        Click="OnRunSelectedQuickCommandClick" />
+                <Button Grid.Column="5"
+                        Height="26"
+                        Padding="7,2"
+                        Content="复制"
+                        Background="{Binding CommandBarBackground}"
+                        BorderBrush="{Binding CommandBorder}"
+                        Foreground="{Binding MutedText}"
+                        Click="OnCopySelectedQuickCommandClick" />
+                <Button Grid.Column="6"
+                        Height="26"
+                        Padding="7,2"
+                        Content="文件"
+                        IsEnabled="{Binding Sftp.IsAvailable}"
+                        Background="{Binding CommandBarBackground}"
+                        BorderBrush="{Binding CommandBorder}"
+                        Foreground="{Binding MutedText}"
+                        ToolTip.Tip="打开或收起 SFTP 文件管理"
+                        Click="OnToggleSftpClick" />
+              </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" RowDefinitions="*,Auto">
+              <controls:TerminalControl Grid.Row="0"
+                                        Screen="{Binding Session.Screen}"
+                                        TerminalFontFamily="{Binding TerminalFont}"
+                                        TerminalFontSize="{Binding TerminalFontSize}"
+                                        TerminalLineHeight="{Binding TerminalLineHeight}"
+                                        CursorStyle="{Binding CursorStyle}"
+                                        CursorBlink="{Binding CursorBlink}"
+                                        DefaultForeground="{Binding DefaultForeground}"
+                                        DefaultBackground="{Binding DefaultBackground}"
+                                        InputEncoded="OnTerminalInput"
+                                        TerminalSizeChanged="OnTerminalSizeChanged"
+                                        PasteRequested="OnTerminalPasteRequested" />
+
+              <Border Grid.Row="1"
+                      Height="{Binding Sftp.PanelHeight}"
+                      IsVisible="{Binding Sftp.IsOpen}"
+                      Background="{Binding CommandBarBackground}"
+                      BorderBrush="{Binding TerminalBorder}"
+                      BorderThickness="0,1,0,0">
+                <Grid RowDefinitions="34,*">
+                  <Border Grid.Row="0" BorderBrush="{Binding TerminalBorder}" BorderThickness="0,0,0,1" Padding="10,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                      <TextBlock Grid.Column="0" Text="文件" FontWeight="SemiBold" Foreground="{Binding PrimaryText}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Sftp.CurrentDirectory}" Classes="mono" Foreground="{Binding MutedText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding Sftp.Status}" FontSize="11" Foreground="{Binding OnlineText}" VerticalAlignment="Center" />
+                      <Button Grid.Column="3" Height="24" Padding="7,1" Content="刷新" Click="OnRefreshSftpClick" />
+                      <Button Grid.Column="4" Height="24" Padding="7,1" Content="上传" Click="OnUploadSftpClick" />
+                    </Grid>
+                  </Border>
+
+                  <Grid Grid.Row="1" ColumnDefinitions="174,6,*" Margin="8,6">
+                    <Border Grid.Column="0" Background="{Binding TerminalBackground}" BorderBrush="{Binding TerminalBorder}" BorderThickness="1" CornerRadius="4" Padding="4">
+                      <TreeView ItemsSource="{Binding Sftp.RootNodes}"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                SelectionChanged="OnSftpTreeSelectionChanged">
+                        <TreeView.ItemTemplate>
+                          <TreeDataTemplate ItemsSource="{Binding Children}">
+                            <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          </TreeDataTemplate>
+                        </TreeView.ItemTemplate>
+                      </TreeView>
+                    </Border>
+
+                    <GridSplitter Grid.Column="1" Width="6" Background="Transparent" ResizeDirection="Columns" />
+
+                    <Border Grid.Column="2"
+                            Background="{Binding TerminalBackground}"
+                            BorderBrush="{Binding TerminalBorder}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            DragDrop.AllowDrop="True"
+                            DragDrop.DragOver="OnSftpDragOver"
+                            DragDrop.Drop="OnSftpDrop">
+                      <Grid RowDefinitions="24,*">
+                        <Border Grid.Row="0" Background="{Binding HeaderBackground}" BorderBrush="{Binding TerminalBorder}" BorderThickness="0,0,0,1" Padding="8,0">
+                          <Grid ColumnDefinitions="*,64,76,126" ColumnSpacing="8" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
+                            <TextBlock Grid.Column="1" Text="类型" Classes="tableHeader" />
+                            <TextBlock Grid.Column="2" Text="大小" Classes="tableHeader" />
+                            <TextBlock Grid.Column="3" Text="修改时间" Classes="tableHeader" />
+                          </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Sftp.Entries}" BorderThickness="0" Background="Transparent">
+                          <ListBox.ItemTemplate>
+                            <DataTemplate>
+                              <Border Padding="8,4" DoubleTapped="OnSftpEntryDoubleTapped">
+                                <Border.ContextMenu>
+                                  <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="下载" Click="OnDownloadSftpEntryClick" />
+                                  </ContextMenu>
+                                </Border.ContextMenu>
+                                <Grid ColumnDefinitions="*,64,76,126" ColumnSpacing="8">
+                                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Grid.Column="1" Text="{Binding KindText}" FontSize="12" Opacity="0.72" />
+                                  <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Opacity="0.72" />
+                                  <TextBlock Grid.Column="3" Text="{Binding ModifiedText}" FontSize="12" Opacity="0.72" />
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                      </Grid>
+                    </Border>
+                  </Grid>
+                </Grid>
+              </Border>
+            </Grid>
+          </Grid>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </Grid>
+</Window>

@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SSHMini.App.QuickCommandEditorWindow"
+        Width="540"
+        MinWidth="420"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <Grid Grid.Row="0" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="90,*" RowSpacing="12" ColumnSpacing="12">
+      <TextBlock Grid.Row="0" Grid.Column="0" Text="名称" VerticalAlignment="Center" />
+      <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditableCommand.Name, UpdateSourceTrigger=PropertyChanged}" />
+
+      <TextBlock Grid.Row="1" Grid.Column="0" Text="命令" VerticalAlignment="Top" />
+      <TextBox Grid.Row="1" Grid.Column="1"
+               Text="{Binding EditableCommand.Command, UpdateSourceTrigger=PropertyChanged}"
+               AcceptsReturn="False"
+               Watermark="不支持换行"
+               TextWrapping="Wrap"
+               MinHeight="72" />
+
+      <TextBlock Grid.Row="2" Grid.Column="0" Text="排序" VerticalAlignment="Center" />
+      <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="2147483647" Value="{Binding EditableCommand.SortOrder}" />
+    </Grid>
+    <Border Grid.Row="1" Margin="0,20,0,0" Padding="0,12,0,0" BorderBrush="#D1D5DB" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
+        <Button Content="确定" IsDefault="True" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.0.101.7" />
+    <PackageReference Include="Blake3" Version="3.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SSHMini.Platform.Abstractions/SSHMini.Platform.Abstractions.csproj" />
+    <ProjectReference Include="../SSHMini.Terminal/SSHMini.Terminal.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SSHMini.App.SyncWindow"
+        Width="680"
+        MinWidth="560"
+        Height="720"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Title="远程同步">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Grid.Row="0" Margin="24">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="112,*" RowSpacing="14" ColumnSpacing="14">
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="已保存远程" VerticalAlignment="Center" />
+        <ComboBox x:Name="SavedRemotesComboBox" Grid.Row="0" Grid.Column="1" ItemsSource="{Binding SavedConnections}" SelectionChanged="OnSavedRemoteChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="名称" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditableConnection.Name, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="类型" VerticalAlignment="Center" />
+        <ComboBox x:Name="ProviderSelector"
+                  Grid.Row="2"
+                  Grid.Column="1"
+                  ItemsSource="{Binding Providers}"
+                  SelectedValue="{Binding EditableConnection.Provider}"
+                  SelectedValueBinding="{Binding Value}"
+                  SelectionChanged="OnProviderChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding DisplayName}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Grid x:Name="WebDavPanel" Grid.Row="3" Grid.RowSpan="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="112,*" RowSpacing="14" ColumnSpacing="14">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="WebDAV 地址" VerticalAlignment="Center" />
+          <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditableConnection.RemoteEndpoint, UpdateSourceTrigger=PropertyChanged}" Watermark="https://dav.example.com/" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="远程目录" VerticalAlignment="Center" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditableConnection.RemoteDirectory, UpdateSourceTrigger=PropertyChanged}" Watermark="sshmini（留空则存到根目录）" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="远程文件" VerticalAlignment="Center" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EditableConnection.ObjectKey, UpdateSourceTrigger=PropertyChanged}" Watermark="sync.sshmini" />
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="用户名" VerticalAlignment="Center" />
+          <TextBox x:Name="WebDavUsernameInput" Grid.Row="3" Grid.Column="1" />
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="密码" VerticalAlignment="Center" />
+          <TextBox x:Name="WebDavPasswordInput" Grid.Row="4" Grid.Column="1" PasswordChar="*" />
+        </Grid>
+
+        <Grid x:Name="S3Panel" Grid.Row="3" Grid.RowSpan="2" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="112,*" RowSpacing="14" ColumnSpacing="14" IsVisible="False">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="服务地址" VerticalAlignment="Center" />
+          <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding EditableConnection.RemoteEndpoint, UpdateSourceTrigger=PropertyChanged}" Watermark="AWS 留空；兼容服务填写 https://..." />
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="Bucket" VerticalAlignment="Center" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding EditableConnection.S3Bucket, UpdateSourceTrigger=PropertyChanged}" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="区域" VerticalAlignment="Center" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EditableConnection.S3Region, UpdateSourceTrigger=PropertyChanged}" Watermark="例如 ap-east-1" />
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="远程目录" VerticalAlignment="Center" />
+          <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding EditableConnection.RemoteDirectory, UpdateSourceTrigger=PropertyChanged}" Watermark="sshmini（留空则存到 Bucket 根目录）" />
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="对象键" VerticalAlignment="Center" />
+          <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding EditableConnection.ObjectKey, UpdateSourceTrigger=PropertyChanged}" Watermark="sync.bin" />
+          <TextBlock Grid.Row="5" Grid.Column="0" Text="Access Key" VerticalAlignment="Center" />
+          <TextBox x:Name="S3AccessKeyInput" Grid.Row="5" Grid.Column="1" />
+          <TextBlock Grid.Row="6" Grid.Column="0" Text="Secret Key" VerticalAlignment="Center" />
+          <TextBox x:Name="S3SecretKeyInput" Grid.Row="6" Grid.Column="1" PasswordChar="*" />
+        </Grid>
+
+        <TextBlock Grid.Row="5" Grid.Column="0" Text="同步密码" VerticalAlignment="Center" />
+        <TextBox x:Name="ArchivePasswordInput" Grid.Row="5" Grid.Column="1" PasswordChar="*" Watermark="用于加密上传的归档" />
+      </Grid>
+    </ScrollViewer>
+    <Border Grid.Row="1" Padding="24,14" BorderBrush="#DDE3E8" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
+        <Button Content="测试" Click="OnTestClick" />
+        <Button Classes="primary" Content="保存" IsDefault="True" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

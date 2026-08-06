@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SSHMini.Platform.Abstractions/SSHMini.Platform.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

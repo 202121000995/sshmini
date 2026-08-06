@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SSHMini.App.ImportConflictDialog"
+        Width="500"
+        MinWidth="380"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" Margin="20">
+    <TextBlock x:Name="MessageText" Grid.Row="0" TextWrapping="Wrap" />
+    <StackPanel Grid.Row="1" Margin="0,20,0,0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
+      <Button Content="跳过重复项" Click="OnSkipClick" />
+      <Button Content="覆盖现有项" Click="OnOverwriteClick" />
+      <Button Content="保留两份" IsDefault="True" Click="OnKeepBothClick" />
+    </StackPanel>
+  </Grid>
+</Window>
