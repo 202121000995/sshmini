@@ -15,6 +15,7 @@ contents_directory="$app_directory/Contents"
 icon_source="$script_directory/SSHMini.png"
 temporary_directory="$(mktemp -d "${TMPDIR:-/tmp}/sshmini-iconset.XXXXXX")"
 iconset_directory="$temporary_directory/SSHMini.iconset"
+signing_identity="${MACOS_SIGNING_IDENTITY:--}"
 
 if [[ ! -f "$icon_source" ]]; then
   printf 'Missing app icon source: %s\n' "$icon_source" >&2
@@ -52,4 +53,11 @@ create_icon 'icon_512x512.png' 512
 create_icon 'icon_512x512@2x.png' 1024
 iconutil --convert icns "$iconset_directory" --output "$contents_directory/Resources/AppIcon.icns"
 plutil -lint "$contents_directory/Info.plist"
-printf 'Created unsigned app: %s\n' "$app_directory"
+xattr -cr "$app_directory"
+if [[ "$signing_identity" == "-" ]]; then
+  codesign --force --deep --sign - "$app_directory"
+else
+  codesign --force --deep --options runtime --timestamp --sign "$signing_identity" "$app_directory"
+fi
+codesign --verify --deep --strict "$app_directory"
+printf 'Created app: %s\n' "$app_directory"
