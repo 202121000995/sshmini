@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using SSHMini.Core.Models;
 
-namespace SSHMini.App;
+namespace SSHMini.Core.Services;
 
 /// <summary>Reads the active macOS SOCKS or HTTP proxy without persisting system credentials.</summary>
-internal static class MacOSSystemProxyResolver
+public static class MacOSSystemProxyResolver
 {
     public static async Task<ResolvedProxy.Network?> ResolveAsync(CancellationToken cancellationToken)
     {

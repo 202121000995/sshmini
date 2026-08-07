@@ -205,6 +205,40 @@ public sealed class McpProtocolServerTests
     }
 
     [Fact]
+    public async Task ExecuteSshCommand_UsesConfiguredManagedSocks5Proxy()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var keyPath = Path.Combine(directory, "id_test");
+        await File.WriteAllTextAsync(keyPath, "private-key-material");
+        try
+        {
+            var executor = new RecordingRemoteSshExecutor(new RemoteSshExecutionResult(0, false, string.Empty, string.Empty, false, false));
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory, executor, commandExecutionEnabled: true));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            using var proxyResponse = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upsert_proxy","arguments":{"name":"Local SOCKS","type":"socks5","host":"127.0.0.1","port":7890}}}"""));
+            var proxyId = ReadToolContent(proxyResponse).GetProperty("proxy").GetProperty("id").GetString();
+            Assert.NotNull(proxyId);
+            var serverRequest = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Proxy server","host":"target.example.test","port":22,"username":"root","auth_type":"private_key","private_key_path": """ + JsonSerializer.Serialize(keyPath) + """, "proxy_mode":"managed","managed_proxy_id": """ + JsonSerializer.Serialize(proxyId) + """}}}""";
+            using var serverResponse = JsonDocument.Parse(await SendAsync(server, serverRequest));
+            var serverId = ReadToolContent(serverResponse).GetProperty("server").GetProperty("id").GetString();
+            Assert.NotNull(serverId);
+
+            var request = """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"execute_ssh_command","arguments":{"server_id": """ + JsonSerializer.Serialize(serverId) + """, "command":"hostname"}}}""";
+            using var executed = JsonDocument.Parse(await SendAsync(server, request));
+
+            Assert.False(executed.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            var invocation = Assert.Single(executor.Invocations);
+            Assert.Contains("ProxyCommand=nc -X 5 -x 127.0.0.1:7890 %h %p", invocation.Command.Arguments);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExecuteSshCommand_IsDisabledUnlessExplicitlyEnabled()
     {
         var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));

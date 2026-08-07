@@ -294,19 +294,19 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			ctXGP6RvLauK59dcoQtFHnHJ9+A=
+			sOqJZAivFdvcrLaGZ69hAe1KhAY=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"aacf2998556c8bd881a6d87d643f7cc9d3a7091b" or cdhash H"72d5c63fa46f2dab8ae7d75ca10b451e71c9f7e0"</string>
+			<string>cdhash H"269982783928f3315fe650335e6a8e2914bb5892" or cdhash H"b0ea896408af15dbdcacb68667af6101ed4a8406"</string>
 		</dict>
 		<key>MacOS/SSHMini.App.pdb</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			02Xxg2p4l+Z5KtJzmz4rEjgHkzA=
+			yQhGJEYB/ys/EA6Ceyg9WWbYjew=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"feb8d85f99fb41f607097eacea5108dc0318fa0e" or cdhash H"d365f1836a7897e6792ad2739b3e2b1238079330"</string>
+			<string>cdhash H"a4477f4d96579fa18a13c5f63b99441c7068dfe9" or cdhash H"c90846244601ff2b3f100e827b283d5966d88dec"</string>
 		</dict>
 		<key>MacOS/SSHMini.App.runtimeconfig.json</key>
 		<dict>
@@ -321,91 +321,91 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			4GIvqV1qB30hCyPW5q6bDRQusd0=
+			SGKeSInAfl0VOdbIncjxrQXct2M=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"3e0f90cb34fed6a2bcb09ed1eb39ddb54f0f581e" or cdhash H"e0622fa95d6a077d210b23d6e6ae9b0d142eb1dd"</string>
+			<string>cdhash H"22c5ae5cd926e92e8c0dcd5e88a878514677df04" or cdhash H"48629e4889c07e5d1539d6c89dc8f1ad05dcb763"</string>
 		</dict>
 		<key>MacOS/SSHMini.Core.pdb</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			+2hw73T0oU2xte01mB9Tp6kzdFE=
+			DJS2Dt5j1vCDVQoTwPtkdU1HNz0=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"a060ae81d6e6b3ac652592785f51640127437f1a" or cdhash H"fb6870ef74f4a14db1b5ed35981f53a7a9337451"</string>
+			<string>cdhash H"c841160ebc0fd779dc08408f6de9a49a213150fa" or cdhash H"0c94b60ede63d6f083550a13c0fb64754d47373d"</string>
 		</dict>
 		<key>MacOS/SSHMini.Platform.Abstractions.dll</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			Ch3EAZ6uDllMdRoDvm2ozHeIdl8=
+			3+s0wErcWBK/lxTFzo6hhLYtG7Q=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"4bdd8a738a5f4877ea168b14754ca25386d32af4" or cdhash H"0a1dc4019eae0e594c751a03be6da8cc7788765f"</string>
+			<string>cdhash H"d48424db6241c6367801f76286f4171615781a8b" or cdhash H"dfeb34c04adc5812bf9714c5ce8ea184b62d1bb4"</string>
 		</dict>
 		<key>MacOS/SSHMini.Platform.Abstractions.pdb</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			ta0obiiwRp1hCPR8HYpV6gfthh4=
+			SIyQcnGSfClmTR9gOfmEkXVt4Ic=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"78eff1cb8b14b963a1e15dbe9d9293587e2e6972" or cdhash H"b5ad286e28b0469d6108f47c1d8a55ea07ed861e"</string>
+			<string>cdhash H"c1967a631dd253fc18adeaea761d22ca917e9bd4" or cdhash H"488c907271927c29664d1f6039f98491756de087"</string>
 		</dict>
 		<key>MacOS/SSHMini.Platform.MacOS.dll</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			fuuCMJf1maTg4AG9ST1OK7DLMP8=
+			BY02SLD3FCeDXkGsKsW6Vy3ST1A=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"9288fcba54d30939140babd929406b57e6b881d5" or cdhash H"7eeb823097f599a4e0e001bd493d4e2bb0cb30ff"</string>
+			<string>cdhash H"3aaa90ec6dc7a18b485a769143a6f1ebf53a68fd" or cdhash H"058d3648b0f71427835e41ac2ac5ba572dd24f50"</string>
 		</dict>
 		<key>MacOS/SSHMini.Platform.MacOS.pdb</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			PxLOg7boZc+3aooLioKzGqpXRgo=
+			pmvJ/H2ILBwhmBVlb2Uk7NEzoQs=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"4d91e7416bbeb24707f5fbd7bf5cb5a44fe0a30e" or cdhash H"3f12ce83b6e865cfb76a8a0b8a82b31aaa57460a"</string>
+			<string>cdhash H"263099c897c246676cd92a44e22e3e98c3a50e8c" or cdhash H"a66bc9fc7d882c1c219815656f6524ecd133a10b"</string>
 		</dict>
 		<key>MacOS/SSHMini.Platform.Windows.dll</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			Z5GhFTfa0P7rDsLgNImXsFcGV4w=
+			eGoreM99SlT+ktkROX+Hkv7Rgig=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"b926473629bb8046e7e4410b68948c3c6fc69e6c" or cdhash H"6791a11537dad0feeb0ec2e0348997b05706578c"</string>
+			<string>cdhash H"e28f2097566c111aaa2230f6ea6989d47231ed8a" or cdhash H"786a2b78cf7d4a54fe92d911397f8792fed18228"</string>
 		</dict>
 		<key>MacOS/SSHMini.Platform.Windows.pdb</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			uFAjrbazPN3N9MlKKow83qzC6GA=
+			wnXe5pKoLhJwmYULyHuzZd/jEA4=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"020358adcb4715703401b4b37066155ddf1b9fb0" or cdhash H"b85023adb6b33cddcdf4c94a2a8c3cdeacc2e860"</string>
+			<string>cdhash H"20921ca9649ec338d19a2d1fc7285da3088c24f5" or cdhash H"c275dee692a82e127099850bc87bb365dfe3100e"</string>
 		</dict>
 		<key>MacOS/SSHMini.Terminal.dll</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			H3hFsI+qWEzSxK7tGELxcP4vKK0=
+			dtJLb/Ve6GZ9IxgplKugAoEaTUA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"1db2d9d663276ff4f93d331aea0ec57d40a5076f" or cdhash H"1f7845b08faa584cd2c4aeed1842f170fe2f28ad"</string>
+			<string>cdhash H"91a518157865dd0d7a25937237b79edd29e60159" or cdhash H"76d24b6ff55ee8667d23182994aba002811a4d40"</string>
 		</dict>
 		<key>MacOS/SSHMini.Terminal.pdb</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			hzFpFfzbwHDqAeH0DxA8pZaLp5Q=
+			HMfQWoKa+KwZUPx04GSsFoBDw10=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"b322aa406f6e9e30426adbf68d3653f99a5c1ead" or cdhash H"87316915fcdbc070ea01e1f40f103ca5968ba794"</string>
+			<string>cdhash H"4ad45bfc317de94d326f62d4fcdac12b0e79f791" or cdhash H"1cc7d05a829af8ac1950fc74e064ac168043c35d"</string>
 		</dict>
 		<key>MacOS/SkiaSharp.dll</key>
 		<dict>

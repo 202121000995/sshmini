@@ -356,13 +356,13 @@ public sealed class SshMiniMcpTools
             return McpToolResult.Error("timeout_seconds must be between 1 and 300.");
         }
 
-        var profileResult = await ResolveDirectNonInteractiveProfileAsync(serverId, cancellationToken).ConfigureAwait(false);
-        if (profileResult.Error is not null)
+        var connection = await ResolveMcpConnectionAsync(serverId, cancellationToken).ConfigureAwait(false);
+        if (connection.Error is not null)
         {
-            return profileResult.Error;
+            return connection.Error;
         }
 
-        var profile = profileResult.Profile!;
+        var profile = connection.Profile!;
         var settings = await _settings.LoadAsync(cancellationToken).ConfigureAwait(false);
         var connectionOptions = new SshConnectionOptions(
             NormalizeSetting(settings.Value.ServerAliveIntervalSeconds, 1, 3600, 30),
@@ -370,7 +370,7 @@ public sealed class SshMiniMcpTools
         var launchCommand = new SshCommandBuilder().Build(
             profile,
             FindSystemSshExecutable(),
-            connectionOptions,
+            connectionOptions with { Proxy = connection.Proxy },
             remoteCommand,
             nonInteractive: true);
         var result = await _remoteSshExecutor.ExecuteAsync(
@@ -436,17 +436,17 @@ public sealed class SshMiniMcpTools
             }
         }
 
-        var profileResult = await ResolveDirectNonInteractiveProfileAsync(serverId, cancellationToken).ConfigureAwait(false);
-        if (profileResult.Error is not null)
+        var connection = await ResolveMcpConnectionAsync(serverId, cancellationToken).ConfigureAwait(false);
+        if (connection.Error is not null)
         {
-            return profileResult.Error;
+            return connection.Error;
         }
 
-        var profile = profileResult.Profile!;
+        var profile = connection.Profile!;
         var scpCommand = new ScpCommandBuilder().Build(
             profile,
             FindSystemScpExecutable(),
-            new ScpTransferRequest(direction, localPath, remotePath),
+            new ScpTransferRequest(direction, localPath, remotePath, connection.Proxy),
             nonInteractive: true);
         var result = await _remoteSshExecutor.ExecuteAsync(
             new SshLaunchCommand(scpCommand.Executable, scpCommand.Arguments),
@@ -469,7 +469,7 @@ public sealed class SshMiniMcpTools
             result.TimedOut || result.ExitCode != 0);
     }
 
-    private async Task<(ServerProfile? Profile, McpToolResult? Error)> ResolveDirectNonInteractiveProfileAsync(
+    private async Task<(ServerProfile? Profile, ResolvedProxy? Proxy, McpToolResult? Error)> ResolveMcpConnectionAsync(
         string serverId,
         CancellationToken cancellationToken)
     {
@@ -477,25 +477,52 @@ public sealed class SshMiniMcpTools
         var profile = loadedServers.Value.FirstOrDefault(server => string.Equals(server.Id, serverId, StringComparison.Ordinal));
         if (profile is null)
         {
-            return (null, McpToolResult.Error("No server exists with the supplied server_id."));
+            return (null, null, McpToolResult.Error("No server exists with the supplied server_id."));
         }
 
         if (profile.AuthType == AuthType.Password)
         {
-            return (null, McpToolResult.Error("Password-authenticated servers cannot be used through MCP remote operations. Use private_key or ssh_agent authentication."));
-        }
-
-        if (profile.ProxyMode != ProxyMode.None)
-        {
-            return (null, McpToolResult.Error("MCP remote operations currently support direct server profiles only."));
+            return (null, null, McpToolResult.Error("Password-authenticated servers cannot be used through MCP remote operations. Use private_key or ssh_agent authentication."));
         }
 
         if (profile.AuthType == AuthType.PrivateKey && !File.Exists(profile.PrivateKeyPath))
         {
-            return (null, McpToolResult.Error("The configured private-key file does not exist."));
+            return (null, null, McpToolResult.Error("The configured private-key file does not exist."));
         }
 
-        return (profile, null);
+        try
+        {
+            ResolvedProxy.Network? systemProxy = null;
+            if (profile.ProxyMode == ProxyMode.System)
+            {
+                systemProxy = await MacOSSystemProxyResolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+                if (systemProxy is null)
+                {
+                    return (null, null, McpToolResult.Error("No active macOS HTTP or SOCKS5 system proxy is available."));
+                }
+            }
+
+            var proxies = await _proxies.LoadAsync(cancellationToken).ConfigureAwait(false);
+            var proxy = ProxyResolver.Resolve(profile, proxies.Value, loadedServers.Value, systemProxy);
+            if (proxy is ResolvedProxy.Network network
+                && (network.Type == ProxyType.Shadowsocks
+                    || !string.IsNullOrWhiteSpace(network.Username)
+                    || !string.IsNullOrWhiteSpace(network.Password)
+                    || !string.IsNullOrWhiteSpace(network.Method)))
+            {
+                return (null, null, McpToolResult.Error("MCP remote operations support only unauthenticated HTTP or SOCKS5 network proxies."));
+            }
+
+            return (profile, proxy, null);
+        }
+        catch (ArgumentException exception)
+        {
+            return (null, null, McpToolResult.Error($"The configured proxy is invalid: {exception.Message}"));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return (null, null, McpToolResult.Error($"The configured proxy is unavailable: {exception.Message}"));
+        }
     }
 
     private static object ToServerResult(ServerProfile server) => new
