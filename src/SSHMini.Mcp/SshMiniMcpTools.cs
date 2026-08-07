@@ -50,6 +50,8 @@ public sealed class SshMiniMcpTools
                 "list_private_keys" => await ListPrivateKeysAsync(cancellationToken).ConfigureAwait(false),
                 "add_private_key_file" => await AddPrivateKeyFileAsync(arguments, cancellationToken).ConfigureAwait(false),
                 "execute_ssh_command" => await ExecuteSshCommandAsync(arguments, cancellationToken).ConfigureAwait(false),
+                "upload_file" => await TransferFileAsync(arguments, ScpTransferDirection.Upload, cancellationToken).ConfigureAwait(false),
+                "download_file" => await TransferFileAsync(arguments, ScpTransferDirection.Download, cancellationToken).ConfigureAwait(false),
                 _ => McpToolResult.Error("Unknown tool.")
             };
         }
@@ -354,28 +356,13 @@ public sealed class SshMiniMcpTools
             return McpToolResult.Error("timeout_seconds must be between 1 and 300.");
         }
 
-        var loadedServers = await _servers.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var profile = loadedServers.Value.FirstOrDefault(server => string.Equals(server.Id, serverId, StringComparison.Ordinal));
-        if (profile is null)
+        var profileResult = await ResolveDirectNonInteractiveProfileAsync(serverId, cancellationToken).ConfigureAwait(false);
+        if (profileResult.Error is not null)
         {
-            return McpToolResult.Error("No server exists with the supplied server_id.");
+            return profileResult.Error;
         }
 
-        if (profile.AuthType == AuthType.Password)
-        {
-            return McpToolResult.Error("Password-authenticated servers cannot be executed through MCP. Use private_key or ssh_agent authentication.");
-        }
-
-        if (profile.ProxyMode != ProxyMode.None)
-        {
-            return McpToolResult.Error("Remote command execution currently supports direct server profiles only.");
-        }
-
-        if (profile.AuthType == AuthType.PrivateKey && !File.Exists(profile.PrivateKeyPath))
-        {
-            return McpToolResult.Error("The configured private-key file does not exist.");
-        }
-
+        var profile = profileResult.Profile!;
         var settings = await _settings.LoadAsync(cancellationToken).ConfigureAwait(false);
         var connectionOptions = new SshConnectionOptions(
             NormalizeSetting(settings.Value.ServerAliveIntervalSeconds, 1, 3600, 30),
@@ -402,6 +389,113 @@ public sealed class SshMiniMcpTools
                 result.StandardErrorTruncated
             },
             result.TimedOut || result.ExitCode != 0);
+    }
+
+    private async Task<McpToolResult> TransferFileAsync(
+        JsonElement arguments,
+        ScpTransferDirection direction,
+        CancellationToken cancellationToken)
+    {
+        if (!_commandExecutionEnabled)
+        {
+            return McpToolResult.Error("Remote command execution is disabled. Start SSHMini MCP with --enable-command-execution or SSHMINI_ENABLE_COMMAND_EXECUTION=1.");
+        }
+
+        var serverId = RequiredString(arguments, "server_id", "serverId");
+        var localPath = NormalizeLocalTransferPath(RequiredString(arguments, "local_path", "localPath"), "local_path");
+        var remotePath = ValidateRemoteTransferPath(RequiredString(arguments, "remote_path", "remotePath"));
+        var timeoutSeconds = OptionalInt(arguments, "timeout_seconds", "timeoutSeconds") ?? 30;
+        if (timeoutSeconds is < 1 or > 300)
+        {
+            return McpToolResult.Error("timeout_seconds must be between 1 and 300.");
+        }
+
+        if (direction == ScpTransferDirection.Upload)
+        {
+            if (!File.Exists(localPath))
+            {
+                return McpToolResult.Error("local_path must name an existing file for upload.");
+            }
+        }
+        else
+        {
+            if (Directory.Exists(localPath))
+            {
+                return McpToolResult.Error("local_path must name a file, not a directory.");
+            }
+
+            if (File.Exists(localPath) && OptionalBoolean(arguments, "overwrite") != true)
+            {
+                return McpToolResult.Error("local_path already exists. Pass overwrite=true to replace it.");
+            }
+
+            var parentDirectory = Path.GetDirectoryName(localPath);
+            if (string.IsNullOrWhiteSpace(parentDirectory) || !Directory.Exists(parentDirectory))
+            {
+                return McpToolResult.Error("The parent directory of local_path does not exist.");
+            }
+        }
+
+        var profileResult = await ResolveDirectNonInteractiveProfileAsync(serverId, cancellationToken).ConfigureAwait(false);
+        if (profileResult.Error is not null)
+        {
+            return profileResult.Error;
+        }
+
+        var profile = profileResult.Profile!;
+        var scpCommand = new ScpCommandBuilder().Build(
+            profile,
+            FindSystemScpExecutable(),
+            new ScpTransferRequest(direction, localPath, remotePath),
+            nonInteractive: true);
+        var result = await _remoteSshExecutor.ExecuteAsync(
+            new SshLaunchCommand(scpCommand.Executable, scpCommand.Arguments),
+            TimeSpan.FromSeconds(timeoutSeconds),
+            cancellationToken).ConfigureAwait(false);
+        return new McpToolResult(
+            new
+            {
+                serverId = profile.Id,
+                direction = direction == ScpTransferDirection.Upload ? "upload" : "download",
+                localPath,
+                remotePath,
+                exitCode = result.ExitCode,
+                result.TimedOut,
+                stdout = result.StandardOutput,
+                stderr = result.StandardError,
+                result.StandardOutputTruncated,
+                result.StandardErrorTruncated
+            },
+            result.TimedOut || result.ExitCode != 0);
+    }
+
+    private async Task<(ServerProfile? Profile, McpToolResult? Error)> ResolveDirectNonInteractiveProfileAsync(
+        string serverId,
+        CancellationToken cancellationToken)
+    {
+        var loadedServers = await _servers.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var profile = loadedServers.Value.FirstOrDefault(server => string.Equals(server.Id, serverId, StringComparison.Ordinal));
+        if (profile is null)
+        {
+            return (null, McpToolResult.Error("No server exists with the supplied server_id."));
+        }
+
+        if (profile.AuthType == AuthType.Password)
+        {
+            return (null, McpToolResult.Error("Password-authenticated servers cannot be used through MCP remote operations. Use private_key or ssh_agent authentication."));
+        }
+
+        if (profile.ProxyMode != ProxyMode.None)
+        {
+            return (null, McpToolResult.Error("MCP remote operations currently support direct server profiles only."));
+        }
+
+        if (profile.AuthType == AuthType.PrivateKey && !File.Exists(profile.PrivateKeyPath))
+        {
+            return (null, McpToolResult.Error("The configured private-key file does not exist."));
+        }
+
+        return (profile, null);
     }
 
     private static object ToServerResult(ServerProfile server) => new
@@ -571,8 +665,43 @@ public sealed class SshMiniMcpTools
     private static string FindSystemSshExecutable() =>
         OperatingSystem.IsMacOS() && File.Exists("/usr/bin/ssh") ? "/usr/bin/ssh" : "ssh";
 
+    private static string FindSystemScpExecutable() =>
+        OperatingSystem.IsMacOS() && File.Exists("/usr/bin/scp") ? "/usr/bin/scp" : "scp";
+
     private static int NormalizeSetting(int value, int minimum, int maximum, int fallback) =>
         value >= minimum && value <= maximum ? value : fallback;
+
+    private static string NormalizeLocalTransferPath(string path, string propertyName)
+    {
+        ValidateTransferPath(path, propertyName);
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new ToolInputException($"{propertyName} is not a valid local path.");
+        }
+    }
+
+    private static string ValidateRemoteTransferPath(string path)
+    {
+        ValidateTransferPath(path, "remote_path");
+        return path;
+    }
+
+    private static void ValidateTransferPath(string path, string propertyName)
+    {
+        if (path.Length > 32_768)
+        {
+            throw new ToolInputException($"{propertyName} must not exceed 32768 characters.");
+        }
+
+        if (path.IndexOfAny(['\0', '\r', '\n']) >= 0)
+        {
+            throw new ToolInputException($"{propertyName} cannot contain a null character or line break.");
+        }
+    }
 
     private static string RequiredString(JsonElement arguments, params string[] names)
     {
@@ -616,6 +745,21 @@ public sealed class SshMiniMcpTools
         }
 
         return value;
+    }
+
+    private static bool? OptionalBoolean(JsonElement arguments, params string[] names)
+    {
+        if (!TryGetProperty(arguments, names, out var property) || property.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (property.ValueKind is not JsonValueKind.True and not JsonValueKind.False)
+        {
+            throw new ToolInputException($"{names[0]} must be a boolean.");
+        }
+
+        return property.GetBoolean();
     }
 
     private static bool TryGetProperty(JsonElement arguments, IEnumerable<string> names, out JsonElement value)

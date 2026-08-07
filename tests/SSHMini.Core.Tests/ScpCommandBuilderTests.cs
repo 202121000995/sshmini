@@ -59,6 +59,39 @@ public sealed class ScpCommandBuilderTests
         Assert.DoesNotContain("-i", command.Arguments);
     }
 
+    [Fact]
+    public void Build_NonInteractiveUpload_DisablesPromptsAndUsesOnlyTheSelectedPrivateKey()
+    {
+        var profile = new ServerProfile
+        {
+            Host = "files.example.com",
+            Username = "backup",
+            AuthType = AuthType.PrivateKey,
+            PrivateKeyPath = "/Users/example/.ssh/id_backup"
+        };
+
+        var command = _builder.Build(
+            profile,
+            "/usr/bin/scp",
+            new ScpTransferRequest(ScpTransferDirection.Upload, "/Users/example/archive.zip", "/srv/archive.zip"),
+            nonInteractive: true);
+
+        Assert.Equal(
+        [
+            "-P", "22",
+            "-o", "BatchMode=yes",
+            "-o", "PasswordAuthentication=no",
+            "-o", "KbdInteractiveAuthentication=no",
+            "-o", "NumberOfPasswordPrompts=0",
+            "-o", "StrictHostKeyChecking=yes",
+            "-o", "IdentitiesOnly=yes",
+            "-i", "/Users/example/.ssh/id_backup",
+            "/Users/example/archive.zip",
+            "backup@files.example.com:/srv/archive.zip"
+        ],
+        command.Arguments);
+    }
+
     [Theory]
     [InlineData(ProxyType.Http, "connect", 8080)]
     [InlineData(ProxyType.Socks5, "5", 1080)]

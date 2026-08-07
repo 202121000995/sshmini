@@ -77,6 +77,18 @@ internal static class McpToolDefinitions
             name = "execute_ssh_command",
             description = "Run a non-interactive command on a saved direct SSH profile. Requires explicit command-execution enablement when starting SSHMini MCP. Password-authenticated and proxy profiles are not supported.",
             inputSchema = Schema("""{"type":"object","additionalProperties":false,"required":["server_id","command"],"properties":{"server_id":{"type":"string"},"command":{"type":"string","minLength":1,"maxLength":32768},"timeout_seconds":{"type":"integer","minimum":1,"maximum":300}}}""")
+        },
+        new
+        {
+            name = "upload_file",
+            description = "Upload one local file through a saved direct SSH profile. Requires explicit command-execution enablement when starting SSHMini MCP. Password-authenticated and proxy profiles are not supported.",
+            inputSchema = Schema("""{"type":"object","additionalProperties":false,"required":["server_id","local_path","remote_path"],"properties":{"server_id":{"type":"string"},"local_path":{"type":"string","minLength":1,"maxLength":32768},"remote_path":{"type":"string","minLength":1,"maxLength":32768},"timeout_seconds":{"type":"integer","minimum":1,"maximum":300}}}""")
+        },
+        new
+        {
+            name = "download_file",
+            description = "Download one remote file through a saved direct SSH profile. Existing local paths require overwrite=true. Requires explicit command-execution enablement when starting SSHMini MCP. Password-authenticated and proxy profiles are not supported.",
+            inputSchema = Schema("""{"type":"object","additionalProperties":false,"required":["server_id","local_path","remote_path"],"properties":{"server_id":{"type":"string"},"local_path":{"type":"string","minLength":1,"maxLength":32768},"remote_path":{"type":"string","minLength":1,"maxLength":32768},"overwrite":{"type":"boolean"},"timeout_seconds":{"type":"integer","minimum":1,"maximum":300}}}""")
         }
     ];
 

@@ -6,7 +6,11 @@ namespace SSHMini.Core.Services;
 /// <summary>Builds safe scp argument lists without shell command concatenation.</summary>
 public sealed class ScpCommandBuilder
 {
-    public ScpLaunchCommand Build(ServerProfile profile, string scpExecutable, ScpTransferRequest transfer)
+    public ScpLaunchCommand Build(
+        ServerProfile profile,
+        string scpExecutable,
+        ScpTransferRequest transfer,
+        bool nonInteractive = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentException.ThrowIfNullOrWhiteSpace(scpExecutable);
@@ -28,11 +32,31 @@ public sealed class ScpCommandBuilder
 
         OpenSshProxyArguments.AddTo(arguments, transfer.Proxy, profile.Host);
 
+        if (nonInteractive)
+        {
+            arguments.Add("-o");
+            arguments.Add("BatchMode=yes");
+            arguments.Add("-o");
+            arguments.Add("PasswordAuthentication=no");
+            arguments.Add("-o");
+            arguments.Add("KbdInteractiveAuthentication=no");
+            arguments.Add("-o");
+            arguments.Add("NumberOfPasswordPrompts=0");
+            arguments.Add("-o");
+            arguments.Add("StrictHostKeyChecking=yes");
+        }
+
         if (profile.AuthType == AuthType.PrivateKey)
         {
             if (string.IsNullOrWhiteSpace(profile.PrivateKeyPath))
             {
                 throw new ArgumentException("A private key path is required for private key authentication.", nameof(profile));
+            }
+
+            if (nonInteractive)
+            {
+                arguments.Add("-o");
+                arguments.Add("IdentitiesOnly=yes");
             }
 
             arguments.Add("-i");

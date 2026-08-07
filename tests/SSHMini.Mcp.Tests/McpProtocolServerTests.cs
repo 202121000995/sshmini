@@ -28,6 +28,8 @@ public sealed class McpProtocolServerTests
             Assert.Contains("delete_proxy", toolNames);
             Assert.Contains("add_private_key_file", toolNames);
             Assert.Contains("execute_ssh_command", toolNames);
+            Assert.Contains("upload_file", toolNames);
+            Assert.Contains("download_file", toolNames);
 
             using var upsertProxy = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"upsert_proxy","arguments":{"name":"Build proxy","type":"socks5","host":"proxy.example.test","port":1080}}}"""));
             var proxy = ReadToolContent(upsertProxy).GetProperty("proxy");
@@ -216,6 +218,79 @@ public sealed class McpProtocolServerTests
 
             Assert.True(executed.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
             Assert.Contains("disabled", ReadToolContent(executed).GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task UploadFile_UsesSavedPrivateKeyAndReturnsTransferResult()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var keyPath = Path.Combine(directory, "id_test");
+        var localPath = Path.Combine(directory, "upload.txt");
+        await File.WriteAllTextAsync(keyPath, "private-key-material");
+        await File.WriteAllTextAsync(localPath, "upload-content");
+        try
+        {
+            var executor = new RecordingRemoteSshExecutor(new RemoteSshExecutionResult(0, false, string.Empty, string.Empty, false, false));
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory, executor, commandExecutionEnabled: true));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            var upsertRequest = """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Key server","host":"files.example.test","port":22,"username":"root","auth_type":"private_key","private_key_path": """ + JsonSerializer.Serialize(keyPath) + """}}}""";
+            using var upsert = JsonDocument.Parse(await SendAsync(server, upsertRequest));
+            var serverId = ReadToolContent(upsert).GetProperty("server").GetProperty("id").GetString();
+            Assert.NotNull(serverId);
+
+            var request = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"upload_file","arguments":{"server_id": """ + JsonSerializer.Serialize(serverId) + """, "local_path": """ + JsonSerializer.Serialize(localPath) + """, "remote_path":"/tmp/upload.txt","timeout_seconds":4}}}""";
+            using var uploaded = JsonDocument.Parse(await SendAsync(server, request));
+            var result = ReadToolContent(uploaded);
+
+            Assert.False(uploaded.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Equal("upload", result.GetProperty("direction").GetString());
+            Assert.Equal(Path.GetFullPath(localPath), result.GetProperty("localPath").GetString());
+            var invocation = Assert.Single(executor.Invocations);
+            Assert.Equal(TimeSpan.FromSeconds(4), invocation.Timeout);
+            Assert.Equal(Path.GetFullPath(localPath), invocation.Command.Arguments[^2]);
+            Assert.Equal("root@files.example.test:/tmp/upload.txt", invocation.Command.Arguments[^1]);
+            Assert.Contains("StrictHostKeyChecking=yes", invocation.Command.Arguments);
+            Assert.Contains("IdentitiesOnly=yes", invocation.Command.Arguments);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task DownloadFile_RequiresExplicitOverwrite()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var keyPath = Path.Combine(directory, "id_test");
+        var localPath = Path.Combine(directory, "download.txt");
+        await File.WriteAllTextAsync(keyPath, "private-key-material");
+        await File.WriteAllTextAsync(localPath, "existing-content");
+        try
+        {
+            var executor = new RecordingRemoteSshExecutor(new RemoteSshExecutionResult(0, false, string.Empty, string.Empty, false, false));
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory, executor, commandExecutionEnabled: true));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            var upsertRequest = """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Key server","host":"files.example.test","port":22,"username":"root","auth_type":"private_key","private_key_path": """ + JsonSerializer.Serialize(keyPath) + """}}}""";
+            using var upsert = JsonDocument.Parse(await SendAsync(server, upsertRequest));
+            var serverId = ReadToolContent(upsert).GetProperty("server").GetProperty("id").GetString();
+            Assert.NotNull(serverId);
+
+            var request = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"download_file","arguments":{"server_id": """ + JsonSerializer.Serialize(serverId) + """, "local_path": """ + JsonSerializer.Serialize(localPath) + """, "remote_path":"/tmp/download.txt"}}}""";
+            using var downloaded = JsonDocument.Parse(await SendAsync(server, request));
+
+            Assert.True(downloaded.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Contains("overwrite=true", ReadToolContent(downloaded).GetProperty("error").GetString());
+            Assert.Empty(executor.Invocations);
         }
         finally
         {
