@@ -1014,6 +1014,11 @@ public partial class MainWindow : Window
         }
 
         var settings = _viewModel.GetSettings();
+        if (profile.AuthType == AuthType.PrivateKey)
+        {
+            await _privateKeyMaterialStore.RepairOpenSshPrivateKeyLineEndingAsync(profile.PrivateKeyPath ?? string.Empty, CancellationToken.None);
+        }
+
         ResolvedProxy? proxy;
         try
         {

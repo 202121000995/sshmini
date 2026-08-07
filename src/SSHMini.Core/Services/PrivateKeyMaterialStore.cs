@@ -5,6 +5,8 @@ namespace SSHMini.Core.Services;
 /// <summary>Stores text-imported private keys as owner-restricted local files.</summary>
 public sealed class PrivateKeyMaterialStore
 {
+    private static readonly byte[] OpenSshPrivateKeyHeader = "-----BEGIN OPENSSH PRIVATE KEY-----"u8.ToArray();
+    private static readonly byte[] OpenSshPrivateKeyFooter = "-----END OPENSSH PRIVATE KEY-----"u8.ToArray();
     private readonly string _directory;
 
     public PrivateKeyMaterialStore(string configurationDirectory)
@@ -37,6 +39,38 @@ public sealed class PrivateKeyMaterialStore
 
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, $"{identityId}.key");
+        await WriteManagedFileAsync(path, keyContent, cancellationToken).ConfigureAwait(false);
+        return path;
+    }
+
+    public async Task<bool> RepairOpenSshPrivateKeyLineEndingAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!IsManagedPath(path) || !File.Exists(path))
+        {
+            return false;
+        }
+
+        var keyContent = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!IsOpenSshPrivateKeyMissingLineEnding(keyContent))
+            {
+                return false;
+            }
+
+            Array.Resize(ref keyContent, keyContent.Length + 1);
+            keyContent[^1] = (byte)'\n';
+            await WriteManagedFileAsync(path, keyContent, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        finally
+        {
+            Array.Clear(keyContent);
+        }
+    }
+
+    private async Task WriteManagedFileAsync(string path, byte[] keyContent, CancellationToken cancellationToken)
+    {
         var temporaryPath = path + ".tmp";
         try
         {
@@ -44,7 +78,6 @@ public sealed class PrivateKeyMaterialStore
             SetOwnerOnlyPermissions(temporaryPath);
             File.Move(temporaryPath, path, overwrite: true);
             SetOwnerOnlyPermissions(path);
-            return path;
         }
         finally
         {
@@ -54,6 +87,12 @@ public sealed class PrivateKeyMaterialStore
             }
         }
     }
+
+    private static bool IsOpenSshPrivateKeyMissingLineEnding(ReadOnlySpan<byte> keyContent) =>
+        keyContent.Length > OpenSshPrivateKeyHeader.Length + OpenSshPrivateKeyFooter.Length
+        && keyContent[^1] is not (byte)'\n' and not (byte)'\r'
+        && keyContent.StartsWith(OpenSshPrivateKeyHeader)
+        && keyContent.EndsWith(OpenSshPrivateKeyFooter);
 
     public async Task<string?> ReadTextAsync(string path, CancellationToken cancellationToken)
     {

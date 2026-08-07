@@ -112,7 +112,7 @@ public partial class PrivateKeyEditorWindow : Window
             return;
         }
 
-        var keyText = _keyTextInput.Text?.Trim();
+        var keyText = _keyTextInput.Text;
         if (string.IsNullOrWhiteSpace(keyText))
         {
             await ConfirmationDialog.ShowInformationAsync(this, "检查私钥", "请输入私钥文本。");

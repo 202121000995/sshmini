@@ -28,6 +28,27 @@ public sealed class PrivateKeyMaterialStoreTests
     }
 
     [Fact]
+    public async Task RepairOpenSshPrivateKeyLineEndingAsync_RestoresMissingTerminalNewline()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            const string keyWithoutTrailingNewline = "-----BEGIN OPENSSH PRIVATE KEY-----\nkey-material\n-----END OPENSSH PRIVATE KEY-----";
+            var store = new PrivateKeyMaterialStore(directory);
+            var path = await store.SaveTextAsync("identity-1", keyWithoutTrailingNewline, CancellationToken.None);
+
+            Assert.True(await store.RepairOpenSshPrivateKeyLineEndingAsync(path, CancellationToken.None));
+            Assert.Equal(keyWithoutTrailingNewline + "\n", await store.ReadTextAsync(path, CancellationToken.None));
+            Assert.False(await store.RepairOpenSshPrivateKeyLineEndingAsync(path, CancellationToken.None));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task DeleteManagedFile_DoesNotDeleteExternalFile()
     {
         var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Tests", Guid.NewGuid().ToString("N"));
