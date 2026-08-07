@@ -8,7 +8,12 @@ namespace SSHMini.Core.Services;
 /// <summary>Builds safe system-SSH argument lists without shell command concatenation.</summary>
 public sealed class SshCommandBuilder
 {
-    public SshLaunchCommand Build(ServerProfile profile, string sshExecutable, SshConnectionOptions? options = null)
+    public SshLaunchCommand Build(
+        ServerProfile profile,
+        string sshExecutable,
+        SshConnectionOptions? options = null,
+        string? remoteCommand = null,
+        bool nonInteractive = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentException.ThrowIfNullOrWhiteSpace(sshExecutable);
@@ -40,6 +45,20 @@ public sealed class SshCommandBuilder
 
         OpenSshProxyArguments.AddTo(arguments, options.Proxy, profile.Host);
 
+        if (nonInteractive)
+        {
+            arguments.Add("-o");
+            arguments.Add("BatchMode=yes");
+            arguments.Add("-o");
+            arguments.Add("PasswordAuthentication=no");
+            arguments.Add("-o");
+            arguments.Add("KbdInteractiveAuthentication=no");
+            arguments.Add("-o");
+            arguments.Add("NumberOfPasswordPrompts=0");
+            arguments.Add("-o");
+            arguments.Add("StrictHostKeyChecking=yes");
+        }
+
         if (profile.AuthType == AuthType.PrivateKey)
         {
             if (string.IsNullOrWhiteSpace(profile.PrivateKeyPath))
@@ -47,11 +66,22 @@ public sealed class SshCommandBuilder
                 throw new ArgumentException("A private key path is required for private key authentication.", nameof(profile));
             }
 
+            if (nonInteractive)
+            {
+                arguments.Add("-o");
+                arguments.Add("IdentitiesOnly=yes");
+            }
+
             arguments.Add("-i");
             arguments.Add(profile.PrivateKeyPath);
         }
 
         arguments.Add(FormatRemoteTarget(profile.Username, profile.Host));
+        if (!string.IsNullOrWhiteSpace(remoteCommand))
+        {
+            arguments.Add(remoteCommand);
+        }
+
         return new SshLaunchCommand(sshExecutable, arguments);
     }
 

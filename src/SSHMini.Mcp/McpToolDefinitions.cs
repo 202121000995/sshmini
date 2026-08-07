@@ -71,6 +71,12 @@ internal static class McpToolDefinitions
             name = "add_private_key_file",
             description = "Add a named existing private-key file reference without copying or reading its contents.",
             inputSchema = Schema("""{"type":"object","additionalProperties":false,"required":["name","private_key_path"],"properties":{"name":{"type":"string"},"private_key_path":{"type":"string"}}}""")
+        },
+        new
+        {
+            name = "execute_ssh_command",
+            description = "Run a non-interactive command on a saved direct SSH profile. Requires explicit command-execution enablement when starting SSHMini MCP. Password-authenticated and proxy profiles are not supported.",
+            inputSchema = Schema("""{"type":"object","additionalProperties":false,"required":["server_id","command"],"properties":{"server_id":{"type":"string"},"command":{"type":"string","minLength":1,"maxLength":32768},"timeout_seconds":{"type":"integer","minimum":1,"maximum":300}}}""")
         }
     ];
 

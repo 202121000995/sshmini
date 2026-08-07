@@ -27,6 +27,7 @@ public sealed class McpProtocolServerTests
             Assert.Contains("upsert_proxy", toolNames);
             Assert.Contains("delete_proxy", toolNames);
             Assert.Contains("add_private_key_file", toolNames);
+            Assert.Contains("execute_ssh_command", toolNames);
 
             using var upsertProxy = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"upsert_proxy","arguments":{"name":"Build proxy","type":"socks5","host":"proxy.example.test","port":1080}}}"""));
             var proxy = ReadToolContent(upsertProxy).GetProperty("proxy");
@@ -134,6 +135,94 @@ public sealed class McpProtocolServerTests
         }
     }
 
+    [Fact]
+    public async Task ExecuteSshCommand_UsesSavedPrivateKeyAndReturnsBoundedProcessResult()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var keyPath = Path.Combine(directory, "id_test");
+        await File.WriteAllTextAsync(keyPath, "private-key-material");
+        try
+        {
+            var executor = new RecordingRemoteSshExecutor(new RemoteSshExecutionResult(0, false, "Linux\n", string.Empty, false, false));
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory, executor, commandExecutionEnabled: true));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            var keyPathJson = JsonSerializer.Serialize(keyPath);
+            var upsertRequest = """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Key server","host":"key.example.test","port":22,"username":"root","auth_type":"private_key","private_key_path": """ + keyPathJson + """}}}""";
+            using var upsert = JsonDocument.Parse(await SendAsync(server, upsertRequest));
+            var serverId = ReadToolContent(upsert).GetProperty("server").GetProperty("id").GetString();
+            Assert.NotNull(serverId);
+
+            var request = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"execute_ssh_command","arguments":{"server_id": """ + JsonSerializer.Serialize(serverId) + """, "command":"uname -s","timeout_seconds":4}}}""";
+            using var executed = JsonDocument.Parse(await SendAsync(server, request));
+            var result = ReadToolContent(executed);
+
+            Assert.False(executed.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Equal(serverId, result.GetProperty("serverId").GetString());
+            Assert.Equal(0, result.GetProperty("exitCode").GetInt32());
+            Assert.Equal("Linux\n", result.GetProperty("stdout").GetString());
+            var invocation = Assert.Single(executor.Invocations);
+            Assert.Equal(TimeSpan.FromSeconds(4), invocation.Timeout);
+            Assert.Equal("uname -s", invocation.Command.Arguments[^1]);
+            Assert.Contains("BatchMode=yes", invocation.Command.Arguments);
+            Assert.Contains("IdentitiesOnly=yes", invocation.Command.Arguments);
+            Assert.Contains(keyPath, invocation.Command.Arguments);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteSshCommand_RejectsPasswordProfilesAndDoesNotStartAProcess()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var executor = new RecordingRemoteSshExecutor(new RemoteSshExecutionResult(0, false, string.Empty, string.Empty, false, false));
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory, executor, commandExecutionEnabled: true));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+            using var upsert = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"upsert_server","arguments":{"name":"Password server","host":"password.example.test","port":22,"username":"root","auth_type":"password","password":"stored-only"}}}"""));
+            var serverId = ReadToolContent(upsert).GetProperty("server").GetProperty("id").GetString();
+            Assert.NotNull(serverId);
+
+            var request = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"execute_ssh_command","arguments":{"server_id": """ + JsonSerializer.Serialize(serverId) + """, "command":"hostname"}}}""";
+            using var executed = JsonDocument.Parse(await SendAsync(server, request));
+
+            Assert.True(executed.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Contains("Password-authenticated", ReadToolContent(executed).GetProperty("error").GetString());
+            Assert.Empty(executor.Invocations);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteSshCommand_IsDisabledUnlessExplicitlyEnabled()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SSHMini.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var server = new McpProtocolServer(new SshMiniMcpTools(directory));
+            await SendAsync(server, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+
+            using var executed = JsonDocument.Parse(await SendAsync(server, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute_ssh_command","arguments":{"server_id":"unknown","command":"hostname"}}}"""));
+
+            Assert.True(executed.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.Contains("disabled", ReadToolContent(executed).GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static async Task<string> SendAsync(McpProtocolServer server, string message)
     {
         var response = await server.HandleLineAsync(message, CancellationToken.None);
@@ -145,5 +234,19 @@ public sealed class McpProtocolServerTests
         var text = response.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString();
         using var content = JsonDocument.Parse(Assert.IsType<string>(text));
         return content.RootElement.Clone();
+    }
+
+    private sealed class RecordingRemoteSshExecutor(RemoteSshExecutionResult result) : IRemoteSshExecutor
+    {
+        public List<(SSHMini.Core.Services.SshLaunchCommand Command, TimeSpan Timeout)> Invocations { get; } = [];
+
+        public Task<RemoteSshExecutionResult> ExecuteAsync(
+            SSHMini.Core.Services.SshLaunchCommand command,
+            TimeSpan timeout,
+            CancellationToken cancellationToken)
+        {
+            Invocations.Add((command, timeout));
+            return Task.FromResult(result);
+        }
     }
 }

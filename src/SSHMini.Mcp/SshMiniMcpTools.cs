@@ -12,8 +12,14 @@ public sealed class SshMiniMcpTools
     private readonly ProxyDefinitionRepository _proxies;
     private readonly QuickCommandRepository _quickCommands;
     private readonly PrivateKeyRepository _privateKeys;
+    private readonly AppSettingsRepository _settings;
+    private readonly IRemoteSshExecutor _remoteSshExecutor;
+    private readonly bool _commandExecutionEnabled;
 
-    public SshMiniMcpTools(string configurationDirectory)
+    public SshMiniMcpTools(
+        string configurationDirectory,
+        IRemoteSshExecutor? remoteSshExecutor = null,
+        bool commandExecutionEnabled = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(configurationDirectory);
         var store = new JsonConfigurationStore(configurationDirectory);
@@ -21,6 +27,9 @@ public sealed class SshMiniMcpTools
         _proxies = new ProxyDefinitionRepository(store);
         _quickCommands = new QuickCommandRepository(store);
         _privateKeys = new PrivateKeyRepository(store);
+        _settings = new AppSettingsRepository(store);
+        _remoteSshExecutor = remoteSshExecutor ?? new SystemRemoteSshExecutor();
+        _commandExecutionEnabled = commandExecutionEnabled;
     }
 
     public async Task<McpToolResult> InvokeAsync(string name, JsonElement arguments, CancellationToken cancellationToken)
@@ -40,6 +49,7 @@ public sealed class SshMiniMcpTools
                 "delete_quick_command" => await DeleteQuickCommandAsync(arguments, cancellationToken).ConfigureAwait(false),
                 "list_private_keys" => await ListPrivateKeysAsync(cancellationToken).ConfigureAwait(false),
                 "add_private_key_file" => await AddPrivateKeyFileAsync(arguments, cancellationToken).ConfigureAwait(false),
+                "execute_ssh_command" => await ExecuteSshCommandAsync(arguments, cancellationToken).ConfigureAwait(false),
                 _ => McpToolResult.Error("Unknown tool.")
             };
         }
@@ -324,6 +334,76 @@ public sealed class SshMiniMcpTools
         return McpToolResult.Success(new { privateKey = ToPrivateKeyResult(identity) });
     }
 
+    private async Task<McpToolResult> ExecuteSshCommandAsync(JsonElement arguments, CancellationToken cancellationToken)
+    {
+        if (!_commandExecutionEnabled)
+        {
+            return McpToolResult.Error("Remote command execution is disabled. Start SSHMini MCP with --enable-command-execution or SSHMINI_ENABLE_COMMAND_EXECUTION=1.");
+        }
+
+        var serverId = RequiredString(arguments, "server_id", "serverId");
+        var remoteCommand = RequiredString(arguments, "command");
+        if (remoteCommand.Length > 32_768)
+        {
+            return McpToolResult.Error("command must not exceed 32768 characters.");
+        }
+
+        var timeoutSeconds = OptionalInt(arguments, "timeout_seconds", "timeoutSeconds") ?? 30;
+        if (timeoutSeconds is < 1 or > 300)
+        {
+            return McpToolResult.Error("timeout_seconds must be between 1 and 300.");
+        }
+
+        var loadedServers = await _servers.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var profile = loadedServers.Value.FirstOrDefault(server => string.Equals(server.Id, serverId, StringComparison.Ordinal));
+        if (profile is null)
+        {
+            return McpToolResult.Error("No server exists with the supplied server_id.");
+        }
+
+        if (profile.AuthType == AuthType.Password)
+        {
+            return McpToolResult.Error("Password-authenticated servers cannot be executed through MCP. Use private_key or ssh_agent authentication.");
+        }
+
+        if (profile.ProxyMode != ProxyMode.None)
+        {
+            return McpToolResult.Error("Remote command execution currently supports direct server profiles only.");
+        }
+
+        if (profile.AuthType == AuthType.PrivateKey && !File.Exists(profile.PrivateKeyPath))
+        {
+            return McpToolResult.Error("The configured private-key file does not exist.");
+        }
+
+        var settings = await _settings.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var connectionOptions = new SshConnectionOptions(
+            NormalizeSetting(settings.Value.ServerAliveIntervalSeconds, 1, 3600, 30),
+            NormalizeSetting(settings.Value.ServerAliveCountMax, 1, 100, 3));
+        var launchCommand = new SshCommandBuilder().Build(
+            profile,
+            FindSystemSshExecutable(),
+            connectionOptions,
+            remoteCommand,
+            nonInteractive: true);
+        var result = await _remoteSshExecutor.ExecuteAsync(
+            launchCommand,
+            TimeSpan.FromSeconds(timeoutSeconds),
+            cancellationToken).ConfigureAwait(false);
+        return new McpToolResult(
+            new
+            {
+                serverId = profile.Id,
+                exitCode = result.ExitCode,
+                result.TimedOut,
+                stdout = result.StandardOutput,
+                stderr = result.StandardError,
+                result.StandardOutputTruncated,
+                result.StandardErrorTruncated
+            },
+            result.TimedOut || result.ExitCode != 0);
+    }
+
     private static object ToServerResult(ServerProfile server) => new
     {
         server.Id,
@@ -487,6 +567,12 @@ public sealed class SshMiniMcpTools
         ProxyMode.JumpHost => "jump_host",
         _ => throw new ArgumentOutOfRangeException(nameof(value))
     };
+
+    private static string FindSystemSshExecutable() =>
+        OperatingSystem.IsMacOS() && File.Exists("/usr/bin/ssh") ? "/usr/bin/ssh" : "ssh";
+
+    private static int NormalizeSetting(int value, int minimum, int maximum, int fallback) =>
+        value >= minimum && value <= maximum ? value : fallback;
 
     private static string RequiredString(JsonElement arguments, params string[] names)
     {

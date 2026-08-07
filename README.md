@@ -54,6 +54,8 @@ dotnet run --project src/SSHMini.App/SSHMini.App.csproj
 
 `SSHMini.Mcp` is a local stdio MCP server for managing the same saved servers, quick commands, and private-key file references as the desktop application. It writes JSON-RPC protocol messages only to standard output; diagnostics go to standard error. Server passwords are persisted in SSHMini's existing `servers.json` format but are always returned as `[redacted]`. Private-key contents are never read or returned.
 
+Remote execution is disabled by default. Add `--enable-command-execution` after `--` when launching with `dotnet run`, or set `SSHMINI_ENABLE_COMMAND_EXECUTION=1`, to expose `execute_ssh_command`. This non-interactive tool supports saved direct `private_key` and `ssh_agent` profiles only. It rejects password-authenticated and proxy profiles, preserves strict host-key checking, bounds captured output, and times out after at most 300 seconds.
+
 Build the MCP project before using a `dotnet run --no-build` development launcher:
 
 ```sh
@@ -65,7 +67,7 @@ Codex `config.toml`:
 ```toml
 [mcp_servers.sshmini]
 command = "dotnet"
-args = ["run", "--project", "/Users/xqc/Documents/codexx/onessh/src/SSHMini.Mcp/SSHMini.Mcp.csproj", "--no-build", "--no-launch-profile"]
+args = ["run", "--project", "/Users/xqc/Documents/codexx/onessh/src/SSHMini.Mcp/SSHMini.Mcp.csproj", "--no-build", "--no-launch-profile", "--", "--enable-command-execution"]
 ```
 
 OpenCode `opencode.json`:
@@ -76,7 +78,7 @@ OpenCode `opencode.json`:
   "mcp": {
     "sshmini": {
       "type": "local",
-      "command": ["dotnet", "run", "--project", "/Users/xqc/Documents/codexx/onessh/src/SSHMini.Mcp/SSHMini.Mcp.csproj", "--no-build", "--no-launch-profile"]
+      "command": ["dotnet", "run", "--project", "/Users/xqc/Documents/codexx/onessh/src/SSHMini.Mcp/SSHMini.Mcp.csproj", "--no-build", "--no-launch-profile", "--", "--enable-command-execution"]
     }
   }
 }

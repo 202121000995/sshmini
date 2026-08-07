@@ -54,6 +54,38 @@ public sealed class SshCommandBuilderTests
     }
 
     [Fact]
+    public void Build_NonInteractiveRemoteCommand_DisablesPromptsAndUsesOnlyTheSelectedPrivateKey()
+    {
+        var profile = new ServerProfile
+        {
+            Name = "Production",
+            Host = "203.0.113.10",
+            Username = "root",
+            AuthType = AuthType.PrivateKey,
+            PrivateKeyPath = "/Users/example/.ssh/id_production"
+        };
+
+        var command = _builder.Build(profile, "/usr/bin/ssh", remoteCommand: "uname -a", nonInteractive: true);
+
+        Assert.Equal(
+        [
+            "-p", "22",
+            "-o", "ServerAliveInterval=30",
+            "-o", "ServerAliveCountMax=3",
+            "-o", "BatchMode=yes",
+            "-o", "PasswordAuthentication=no",
+            "-o", "KbdInteractiveAuthentication=no",
+            "-o", "NumberOfPasswordPrompts=0",
+            "-o", "StrictHostKeyChecking=yes",
+            "-o", "IdentitiesOnly=yes",
+            "-i", "/Users/example/.ssh/id_production",
+            "root@203.0.113.10",
+            "uname -a"
+        ],
+        command.Arguments);
+    }
+
+    [Fact]
     public void FormatRemoteTarget_BracketsIpv6Only()
     {
         Assert.Equal("root@[2001:db8::1]", SshCommandBuilder.FormatRemoteTarget("root", "2001:db8::1"));

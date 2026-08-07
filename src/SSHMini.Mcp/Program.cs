@@ -12,7 +12,9 @@ internal static class Program
         try
         {
             var configurationDirectory = ConfigurationDirectoryResolver.Resolve(args);
-            var server = new McpProtocolServer(new SshMiniMcpTools(configurationDirectory));
+            var server = new McpProtocolServer(new SshMiniMcpTools(
+                configurationDirectory,
+                commandExecutionEnabled: IsCommandExecutionEnabled(args)));
             using var cancellationSource = new CancellationTokenSource();
             Console.CancelKeyPress += (_, eventArgs) =>
             {
@@ -48,4 +50,9 @@ internal static class Program
             return 1;
         }
     }
+
+    private static bool IsCommandExecutionEnabled(IReadOnlyList<string> args) =>
+        args.Any(static argument => string.Equals(argument, "--enable-command-execution", StringComparison.Ordinal))
+        || string.Equals(Environment.GetEnvironmentVariable("SSHMINI_ENABLE_COMMAND_EXECUTION"), "1", StringComparison.Ordinal)
+        || string.Equals(Environment.GetEnvironmentVariable("SSHMINI_ENABLE_COMMAND_EXECUTION"), "true", StringComparison.OrdinalIgnoreCase);
 }
