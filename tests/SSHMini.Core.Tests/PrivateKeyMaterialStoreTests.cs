@@ -20,6 +20,11 @@ public sealed class PrivateKeyMaterialStoreTests
             {
                 Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
             }
+            else if (OperatingSystem.IsWindows())
+            {
+                var access = new FileInfo(path).GetAccessControl().GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier));
+                Assert.Single(access.Cast<System.Security.AccessControl.FileSystemAccessRule>());
+            }
         }
         finally
         {

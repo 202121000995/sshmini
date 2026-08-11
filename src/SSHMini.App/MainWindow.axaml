@@ -10,8 +10,8 @@
     <Border Grid.Column="0" Background="#131B22" Padding="16" BorderBrush="#28343D" BorderThickness="0,0,1,0">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="22">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
-          <Border Width="32" Height="32" Background="#0F766E" CornerRadius="6">
-            <TextBlock Text=">" Foreground="White" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Border Width="32" Height="32" Background="#1F6AF0" CornerRadius="6" ClipToBounds="True">
+            <Image Source="avares://SSHMini.App/Assets/SSHMini.png" Stretch="UniformToFill" />
           </Border>
           <StackPanel Spacing="1" VerticalAlignment="Center">
             <TextBlock Text="SSHMini" Foreground="#F6F8F9" FontSize="17" FontWeight="SemiBold" />

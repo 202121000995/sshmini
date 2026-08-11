@@ -89,6 +89,15 @@
       <Setter Property="BorderBrush" Value="#C9D3DA" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="#24313B" />
+      <Setter Property="CaretBrush" Value="#0F766E" />
+      <Setter Property="SelectionBrush" Value="#BFE8E2" />
+    </Style>
+    <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="#667785" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Foreground" Value="#24313B" />
     </Style>
     <Style Selector="TextBlock.tableHeader">
       <Setter Property="FontSize" Value="11" />

@@ -1,4 +1,6 @@
 using System.Text;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace SSHMini.Core.Services;
 
@@ -69,6 +71,14 @@ public sealed class PrivateKeyMaterialStore
         }
     }
 
+    public void RepairManagedFilePermissions(string path)
+    {
+        if (IsManagedPath(path) && File.Exists(path))
+        {
+            SetOwnerOnlyPermissions(path);
+        }
+    }
+
     private async Task WriteManagedFileAsync(string path, byte[] keyContent, CancellationToken cancellationToken)
     {
         var temporaryPath = path + ".tmp";
@@ -133,6 +143,20 @@ public sealed class PrivateKeyMaterialStore
         if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
         {
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            return;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            var currentUser = WindowsIdentity.GetCurrent().User
+                ?? throw new InvalidOperationException("The current Windows user SID is unavailable.");
+            var security = new FileSecurity();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            security.AddAccessRule(new FileSystemAccessRule(
+                currentUser,
+                FileSystemRights.Read | FileSystemRights.Write | FileSystemRights.Synchronize,
+                AccessControlType.Allow));
+            new FileInfo(path).SetAccessControl(security);
         }
     }
 }

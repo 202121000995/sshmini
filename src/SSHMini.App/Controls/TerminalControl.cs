@@ -369,29 +369,41 @@ public sealed class TerminalControl : Control
     {
         var typeface = new Typeface(new FontFamily(TerminalFontFamily));
         var measurement = new FormattedText("M", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, TerminalFontSize, Brushes.Transparent);
-        _cellWidth = Math.Max(1, Math.Ceiling(measurement.Width));
-        _cellHeight = Math.Max(1, Math.Ceiling(TerminalFontSize * TerminalLineHeight));
+        _cellWidth = Math.Max(1, measurement.Width);
+        _cellHeight = Math.Max(1, TerminalFontSize * TerminalLineHeight);
     }
 
     private void RenderBackgrounds(DrawingContext context, TerminalScreen screen)
     {
+        var overlap = 1 / (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         for (var row = 0; row < screen.Rows; row++)
         {
             var line = screen.GetVisibleLine(row);
-            for (var column = 0; column < screen.Columns; column++)
+            var runStart = 0;
+            var runBackground = DefaultBackground;
+            for (var column = 0; column <= screen.Columns; column++)
             {
-                var cell = line[column];
-                if (cell.IsEmpty)
+                var background = column < screen.Columns
+                    ? ResolveBackground(screen.GetStyle(line[column].StyleId))
+                    : DefaultBackground;
+                if (background == runBackground)
                 {
                     continue;
                 }
 
-                var style = screen.GetStyle(cell.StyleId);
-                var background = ResolveBackground(style);
-                if (background != DefaultBackground)
+                if (runBackground != DefaultBackground)
                 {
-                    context.FillRectangle(new SolidColorBrush(background), CellBounds(column, row));
+                    context.FillRectangle(
+                        new SolidColorBrush(runBackground),
+                        new Rect(
+                            runStart * _cellWidth,
+                            row * _cellHeight,
+                            ((column - runStart) * _cellWidth) + overlap,
+                            _cellHeight + overlap));
                 }
+
+                runStart = column;
+                runBackground = background;
             }
         }
     }
@@ -419,6 +431,7 @@ public sealed class TerminalControl : Control
     private void RenderText(DrawingContext context, TerminalScreen screen)
     {
         var typeface = new Typeface(new FontFamily(TerminalFontFamily));
+        var italicTypeface = new Typeface(new FontFamily(TerminalFontFamily), FontStyle.Italic);
         for (var row = 0; row < screen.Rows; row++)
         {
             var line = screen.GetVisibleLine(row);
@@ -436,27 +449,31 @@ public sealed class TerminalControl : Control
 
                 var style = runStyle.Value;
                 var foreground = ResolveForeground(style);
+                var activeTypeface = style.Italic ? italicTypeface : typeface;
                 var formatted = new FormattedText(
                     run.ToString(),
                     CultureInfo.InvariantCulture,
                     FlowDirection.LeftToRight,
-                    typeface,
+                    activeTypeface,
                     TerminalFontSize,
                     new SolidColorBrush(foreground));
                 var origin = new Point(runColumn * _cellWidth, row * _cellHeight);
-                var targetWidth = runCellCount * _cellWidth;
-                if (formatted.Width > 0)
-                {
-                    using (context.PushTransform(new Matrix(targetWidth / formatted.Width, 0, 0, 1, origin.X, origin.Y)))
-                    {
-                        context.DrawText(formatted, default);
-                    }
-                }
+                var targetCellWidth = runCellCount * _cellWidth;
+                context.DrawText(formatted, origin);
+
                 if (style.Underline)
                 {
                     context.DrawLine(new Pen(new SolidColorBrush(foreground), 1),
                         new Point(origin.X, origin.Y + _cellHeight - 2),
-                        new Point(origin.X + targetWidth, origin.Y + _cellHeight - 2));
+                        new Point(origin.X + targetCellWidth, origin.Y + _cellHeight - 2));
+                }
+
+                if (style.Strikethrough)
+                {
+                    var targetWidth = runCellCount * _cellWidth;
+                    context.DrawLine(new Pen(new SolidColorBrush(foreground), 1),
+                        new Point(origin.X, origin.Y + _cellHeight / 2),
+                        new Point(origin.X + targetWidth, origin.Y + _cellHeight / 2));
                 }
 
                 run.Clear();
@@ -487,6 +504,7 @@ public sealed class TerminalControl : Control
                         char.ConvertFromUtf32(cell.CodePoint),
                         style,
                         typeface,
+                        italicTypeface,
                         new Point(column * _cellWidth, row * _cellHeight));
                     continue;
                 }
@@ -510,31 +528,36 @@ public sealed class TerminalControl : Control
         string text,
         TerminalStyle style,
         Typeface typeface,
+        Typeface italicTypeface,
         Point origin)
     {
         var foreground = ResolveForeground(style);
+        var activeTypeface = style.Italic ? italicTypeface : typeface;
         var formatted = new FormattedText(
             text,
             CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
-            typeface,
+            activeTypeface,
             TerminalFontSize,
             new SolidColorBrush(foreground));
-        var targetWidth = 2 * _cellWidth;
-        if (formatted.Width > 0)
-        {
-            using (context.PushTransform(new Matrix(targetWidth / formatted.Width, 0, 0, 1, origin.X, origin.Y)))
-            {
-                context.DrawText(formatted, default);
-            }
-        }
+        var targetCellWidth = 2 * _cellWidth;
+        context.DrawText(formatted, origin);
 
         if (style.Underline)
         {
             context.DrawLine(
                 new Pen(new SolidColorBrush(foreground), 1),
                 new Point(origin.X, origin.Y + _cellHeight - 2),
-                new Point(origin.X + targetWidth, origin.Y + _cellHeight - 2));
+                new Point(origin.X + targetCellWidth, origin.Y + _cellHeight - 2));
+        }
+
+        if (style.Strikethrough)
+        {
+            var targetWidth = 2 * _cellWidth;
+            context.DrawLine(
+                new Pen(new SolidColorBrush(foreground), 1),
+                new Point(origin.X, origin.Y + _cellHeight / 2),
+                new Point(origin.X + targetWidth, origin.Y + _cellHeight / 2));
         }
     }
 
@@ -620,7 +643,20 @@ public sealed class TerminalControl : Control
         QueueRedraw();
     }
 
-    private Color ResolveForeground(TerminalStyle style) => style.Inverse ? ResolveColor(style.Background, DefaultBackground) : ResolveColor(style.Foreground, DefaultForeground);
+    private Color ResolveForeground(TerminalStyle style)
+    {
+        var color = style.Inverse ? ResolveColor(style.Background, DefaultBackground) : ResolveColor(style.Foreground, DefaultForeground);
+        if (style.Dim)
+        {
+            var bg = ResolveBackground(style);
+            color = Color.FromRgb(
+                (byte)((color.R + bg.R) / 2),
+                (byte)((color.G + bg.G) / 2),
+                (byte)((color.B + bg.B) / 2));
+        }
+
+        return color;
+    }
 
     private Color ResolveBackground(TerminalStyle style) => style.Inverse ? ResolveColor(style.Foreground, DefaultForeground) : ResolveColor(style.Background, DefaultBackground);
 

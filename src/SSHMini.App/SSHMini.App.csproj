@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="$([MSBuild]::IsOSPlatform('Windows'))">Assets/SSHMini.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
@@ -13,12 +14,16 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.18" />
   </ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="../../packaging/macos/SSHMini.png" Link="Assets/SSHMini.png" />
     <ProjectReference Include="../SSHMini.Core/SSHMini.Core.csproj" />
     <ProjectReference Include="../SSHMini.Terminal/SSHMini.Terminal.csproj" />
     <ProjectReference Include="../SSHMini.Platform.Abstractions/SSHMini.Platform.Abstractions.csproj" />
     <ProjectReference Include="../SSHMini.Platform.Windows/SSHMini.Platform.Windows.csproj" />
     <ProjectReference Include="../SSHMini.Platform.MacOS/SSHMini.Platform.MacOS.csproj" />
   </ItemGroup>
+  <Target Name="GenerateWindowsApplicationIcon" BeforeTargets="PrepareForBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)/../../packaging/windows/create-icon.ps1&quot; -Source &quot;$(MSBuildProjectDirectory)/../../packaging/macos/SSHMini.png&quot; -Destination &quot;$(MSBuildProjectDirectory)/Assets/SSHMini.ico&quot;" />
+  </Target>
   <Target Name="CopyMacPtyHelperToAppOutput" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <Copy SourceFiles="$(MSBuildProjectDirectory)/../SSHMini.Platform.MacOS/bin/$(Configuration)/net10.0/libsshmini_pty.dylib"
           DestinationFolder="$(OutDir)"

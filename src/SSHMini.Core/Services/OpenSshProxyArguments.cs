@@ -39,9 +39,12 @@ internal static class OpenSshProxyArguments
 
         _ = FormatSafeHost(targetHost);
         var proxyHostAndPort = FormatSafeHostAndPort(proxy.Host, proxy.Port);
-        var connectType = proxy.Type == ProxyType.Http ? "connect" : "5";
+        var helperPath = Environment.GetEnvironmentVariable("SSHMINI_PROXY_HELPER");
+        var proxyCommand = string.IsNullOrWhiteSpace(helperPath)
+            ? $"nc -X {(proxy.Type == ProxyType.Http ? "connect" : "5")} -x {proxyHostAndPort} %h %p"
+            : BuildWindowsProxyCommand(helperPath, proxy.Type, proxyHostAndPort);
         arguments.Add("-o");
-        arguments.Add($"ProxyCommand=nc -X {connectType} -x {proxyHostAndPort} %h %p");
+        arguments.Add($"ProxyCommand={proxyCommand}");
     }
 
     private static void AddJumpHost(List<string> arguments, ResolvedProxy.JumpHost jumpHost)
@@ -105,4 +108,10 @@ internal static class OpenSshProxyArguments
     private static bool IsSafeUsername(string username) =>
         !string.IsNullOrWhiteSpace(username)
         && username.All(static character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
+
+    private static string BuildWindowsProxyCommand(string helperPath, ProxyType type, string proxyHostAndPort)
+    {
+        var mode = type == ProxyType.Http ? "http" : "socks5";
+        return $"\"{helperPath.Replace("\"", "\\\"", StringComparison.Ordinal)}\" --sshmini-proxy-connect {mode} {proxyHostAndPort} %h %p";
+    }
 }

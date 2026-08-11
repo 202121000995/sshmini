@@ -34,6 +34,7 @@ System `scp` transfer, settings UI, and unsigned macOS packaging are implemented
 - .NET 10 SDK
 - Xcode Command Line Tools on macOS, used only to compile the checked-in PTY helper source
 - Windows 10 1809+ LTSC/Enterprise, Windows 11, or Windows Server 2019+ for the future ConPTY terminal implementation
+- .NET 10 Desktop Runtime on Windows when using the framework-dependent single-file package. If it is missing, Windows displays the .NET host install prompt with a Microsoft download link.
 - macOS Intel or Apple Silicon for macOS builds
 
 ## Build And Test
@@ -98,6 +99,16 @@ bash packaging/macos/build-macos-app.sh x64
 ```
 
 The resulting `.app` bundles are written to `artifacts/macos/`. Release signing, Hardened Runtime, notarization, and stapling remain release-process work and do not store Apple credentials in this repository.
+
+## Windows Single-File Package
+
+Create the compact `win-x64` package without bundling .NET:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging/windows/build-windows-app.ps1
+```
+
+The resulting `artifacts/windows/SSHMini-win-x64-framework-single-file/SSHMini.App.exe` is a single executable. It requires the .NET 10 Desktop Runtime, which the .NET host prompts users to install when absent. Windows SSH, SFTP, and SCP use the optional Windows OpenSSH Client feature; install it from Windows Settings if `ssh.exe`, `sftp.exe`, or `scp.exe` is unavailable.
 
 ## Configuration Locations
 

@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     private readonly ISystemSshLocator? _sshLocator;
     private readonly PrivateKeyMaterialStore _privateKeyMaterialStore;
     private readonly SyncCredentialVault _syncCredentialVault;
-    private readonly Dictionary<string, TerminalWorkspaceWindow> _terminalWindows = new(StringComparer.Ordinal);
+    private readonly HashSet<TerminalWorkspaceWindow> _terminalWindows = [];
     private readonly Dictionary<string, string> _transientPasswords = new(StringComparer.Ordinal);
     private TerminalWorkspaceWindow? _lastActiveTerminal;
     private string? _syncMasterPassword;
@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         Opened += OnOpened;
         Closing += OnClosing;
         Closed += OnClosed;
+        PropertyChanged += OnWindowPropertyChanged;
         _viewModel.AddServerRequested += OnAddServerRequested;
         _viewModel.EditServerRequested += OnEditServerRequested;
         _viewModel.DeleteServerRequested += OnDeleteServerRequested;
@@ -951,7 +952,7 @@ public partial class MainWindow : Window
         }
 
         var terminalWindow = _lastActiveTerminal;
-        if (terminalWindow is null || !_terminalWindows.Values.Contains(terminalWindow))
+        if (terminalWindow is null || !_terminalWindows.Contains(terminalWindow))
         {
             await ConfirmationDialog.ShowInformationAsync(this, "SSH 未连接", "请先打开并完成认证的终端，再执行快捷命令。");
             return;
@@ -985,7 +986,7 @@ public partial class MainWindow : Window
 
     private void RefreshTerminalQuickCommands()
     {
-        foreach (var terminalWindow in _terminalWindows.Values.Distinct())
+        foreach (var terminalWindow in _terminalWindows)
         {
             terminalWindow.UpdateQuickCommands(_viewModel.GetQuickCommands());
         }
@@ -993,13 +994,6 @@ public partial class MainWindow : Window
 
     private async Task ConnectProfileAsync(ServerProfile profile)
     {
-        if (_terminalWindows.TryGetValue(profile.Id, out var existingWindow))
-        {
-            existingWindow.SelectServer(profile.Id);
-            existingWindow.ActivateWorkspace();
-            return;
-        }
-
         if (_pseudoTerminalFactory is null || _sshLocator is null)
         {
             await ConfirmationDialog.ShowInformationAsync(this, "SSH 不可用", "此平台尚未提供 SSH 终端实现。");
@@ -1009,7 +1003,7 @@ public partial class MainWindow : Window
         var sshExecutable = await _sshLocator.FindExecutableAsync("ssh", CancellationToken.None);
         if (sshExecutable is null)
         {
-            await ConfirmationDialog.ShowInformationAsync(this, "未找到 SSH", "请安装 macOS 提供的 OpenSSH 客户端后重试。");
+            await ConfirmationDialog.ShowInformationAsync(this, "未找到 SSH", "请安装系统 OpenSSH 客户端后重试。");
             return;
         }
 
@@ -1017,6 +1011,7 @@ public partial class MainWindow : Window
         if (profile.AuthType == AuthType.PrivateKey)
         {
             await _privateKeyMaterialStore.RepairOpenSshPrivateKeyLineEndingAsync(profile.PrivateKeyPath ?? string.Empty, CancellationToken.None);
+            _privateKeyMaterialStore.RepairManagedFilePermissions(profile.PrivateKeyPath ?? string.Empty);
         }
 
         ResolvedProxy? proxy;
@@ -1045,28 +1040,17 @@ public partial class MainWindow : Window
             sftpExecutable is null
                 ? null
                 : new SftpFileManager(profile, _pseudoTerminalFactory, sftpExecutable, proxy, transientPassword));
-        var terminalWindow = _terminalWindows.Values.FirstOrDefault();
-        if (terminalWindow is null)
-        {
-            terminalWindow = new TerminalWorkspaceWindow(session, settings, _viewModel.GetQuickCommands());
-            terminalWindow.Closed += OnTerminalWorkspaceClosed;
-            terminalWindow.SessionClosed += OnTerminalSessionClosed;
-            terminalWindow.Activated += OnTerminalWorkspaceActivated;
-            terminalWindow.Show();
-        }
-        else
-        {
-            terminalWindow.AddSession(session, settings, _viewModel.GetQuickCommands());
-        }
-
-        _terminalWindows.Add(profile.Id, terminalWindow);
-        terminalWindow.SelectServer(profile.Id);
+        var terminalWindow = new TerminalWorkspaceWindow(session, settings, _viewModel.GetQuickCommands());
+        terminalWindow.Closed += OnTerminalWorkspaceClosed;
+        terminalWindow.Activated += OnTerminalWorkspaceActivated;
+        _terminalWindows.Add(terminalWindow);
+        terminalWindow.Show();
         terminalWindow.ActivateWorkspace();
         _lastActiveTerminal = terminalWindow;
 
         try
         {
-            await terminalWindow.ConnectSessionAsync(profile.Id, CancellationToken.None);
+            await terminalWindow.ConnectAsync(CancellationToken.None);
             var updatedProfile = profile.Clone();
             updatedProfile.LastConnectedAt = DateTimeOffset.UtcNow;
             await _viewModel.SaveProfileAsync(updatedProfile, CancellationToken.None);
@@ -1087,18 +1071,11 @@ public partial class MainWindow : Window
         }
 
         window.Closed -= OnTerminalWorkspaceClosed;
-        window.SessionClosed -= OnTerminalSessionClosed;
         window.Activated -= OnTerminalWorkspaceActivated;
-        foreach (var serverId in _terminalWindows
-                     .Where(pair => ReferenceEquals(pair.Value, window))
-                     .Select(static pair => pair.Key)
-                     .ToArray())
-        {
-            _terminalWindows.Remove(serverId);
-        }
+        _terminalWindows.Remove(window);
         if (ReferenceEquals(_lastActiveTerminal, window))
         {
-            _lastActiveTerminal = _terminalWindows.Values.LastOrDefault();
+            _lastActiveTerminal = _terminalWindows.LastOrDefault();
         }
     }
 
@@ -1110,23 +1087,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnTerminalSessionClosed(string serverId)
-    {
-        _terminalWindows.Remove(serverId);
-    }
-
     private async Task OpenScpTransferWindowAsync(ServerProfile profile, ScpTransferDirection direction)
     {
-        if (_pseudoTerminalFactory is null || _sshLocator is null || !OperatingSystem.IsMacOS())
+        if (_pseudoTerminalFactory is null || _sshLocator is null)
         {
-            await ConfirmationDialog.ShowInformationAsync(this, "scp 不可用", "文件传输仅在 macOS 上可用。");
+            await ConfirmationDialog.ShowInformationAsync(this, "scp 不可用", "此平台尚未提供 SCP 终端实现。");
             return;
         }
 
         var scpExecutable = await _sshLocator.FindExecutableAsync("scp", CancellationToken.None);
         if (scpExecutable is null)
         {
-            await ConfirmationDialog.ShowInformationAsync(this, "未找到 scp", "请安装 macOS 提供的 OpenSSH 客户端后重试。");
+            await ConfirmationDialog.ShowInformationAsync(this, "未找到 scp", "请安装系统 OpenSSH 客户端后重试。");
             return;
         }
 
@@ -1150,10 +1122,12 @@ public partial class MainWindow : Window
         ResolvedProxy.Network? systemProxy = null;
         if (profile.ProxyMode == ProxyMode.System)
         {
-            systemProxy = await MacOSSystemProxyResolver.ResolveAsync(CancellationToken.None);
+            systemProxy = OperatingSystem.IsWindows()
+                ? WindowsSystemProxyResolver.Resolve()
+                : await MacOSSystemProxyResolver.ResolveAsync(CancellationToken.None);
             if (systemProxy is null)
             {
-                throw new InvalidOperationException("未检测到可用的 macOS HTTP 或 SOCKS5 系统代理。");
+                throw new InvalidOperationException("未检测到可用的系统 HTTP 或 SOCKS5 代理。");
             }
         }
 
@@ -1182,7 +1156,7 @@ public partial class MainWindow : Window
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
         ApplyTheme(settings.Theme);
-        foreach (var terminalWindow in _terminalWindows.Values.Distinct())
+        foreach (var terminalWindow in _terminalWindows)
         {
             terminalWindow.ApplySettings(settings);
         }
@@ -1193,6 +1167,14 @@ public partial class MainWindow : Window
         if (!_viewModel.CloseWindowExits && !eventArgs.IsProgrammatic)
         {
             eventArgs.Cancel = true;
+            Hide();
+        }
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs eventArgs)
+    {
+        if (eventArgs.Property == WindowStateProperty && WindowState == WindowState.Minimized)
+        {
             Hide();
         }
     }
@@ -1217,6 +1199,7 @@ public partial class MainWindow : Window
         Opened -= OnOpened;
         Closing -= OnClosing;
         Closed -= OnClosed;
+        PropertyChanged -= OnWindowPropertyChanged;
         _viewModel.AddServerRequested -= OnAddServerRequested;
         _viewModel.EditServerRequested -= OnEditServerRequested;
         _viewModel.DeleteServerRequested -= OnDeleteServerRequested;

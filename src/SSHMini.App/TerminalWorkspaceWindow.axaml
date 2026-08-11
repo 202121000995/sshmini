@@ -57,10 +57,7 @@
                           HorizontalContentAlignment="Stretch">
                   <ComboBox.ItemTemplate>
                     <DataTemplate>
-                      <Grid ColumnDefinitions="120,*" ColumnSpacing="8">
-                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="1" Text="{Binding Command}" FontFamily="Menlo, Monaco, Cascadia Mono, Consolas" FontSize="11" TextTrimming="CharacterEllipsis" />
-                      </Grid>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>

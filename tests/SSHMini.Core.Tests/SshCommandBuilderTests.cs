@@ -129,12 +129,14 @@ public sealed class SshCommandBuilderTests
             "/usr/bin/ssh",
             new SshConnectionOptions(Proxy: new ResolvedProxy.Network(type, "proxy.example.com", proxyPort)));
 
+        var proxyCommand = $"ProxyCommand=nc -X {connectType} -x proxy.example.com:{proxyPort} %h %p";
+
         Assert.Equal(
         [
             "-p", "22",
             "-o", "ServerAliveInterval=30",
             "-o", "ServerAliveCountMax=3",
-            "-o", $"ProxyCommand=nc -X {connectType} -x proxy.example.com:{proxyPort} %h %p",
+            "-o", proxyCommand,
             "root@server.example.com"
         ], command.Arguments);
     }

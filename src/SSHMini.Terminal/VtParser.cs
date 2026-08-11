@@ -356,20 +356,35 @@ public sealed class VtParser
                 case 1:
                     style = style with { Bold = true };
                     break;
+                case 2:
+                    style = style with { Dim = true };
+                    break;
+                case 3:
+                    style = style with { Italic = true };
+                    break;
                 case 4:
                     style = style with { Underline = true };
                     break;
                 case 7:
                     style = style with { Inverse = true };
                     break;
+                case 9:
+                    style = style with { Strikethrough = true };
+                    break;
                 case 22:
-                    style = style with { Bold = false };
+                    style = style with { Bold = false, Dim = false };
+                    break;
+                case 23:
+                    style = style with { Italic = false };
                     break;
                 case 24:
                     style = style with { Underline = false };
                     break;
                 case 27:
                     style = style with { Inverse = false };
+                    break;
+                case 29:
+                    style = style with { Strikethrough = false };
                     break;
                 case >= 30 and <= 37:
                     style = style with { Foreground = TerminalColor.Indexed((byte)(code - 30)) };
