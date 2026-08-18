@@ -123,19 +123,28 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnUploadClick(object? sender, RoutedEventArgs eventArgs)
+    private async void OnCopyServerNameClick(object? sender, RoutedEventArgs eventArgs)
     {
         if (sender is Control { DataContext: ServerProfile profile })
         {
-            await OpenScpTransferWindowAsync(profile, ScpTransferDirection.Upload);
+            await CopyTextToClipboardAsync(profile.Name);
         }
     }
 
-    private async void OnDownloadClick(object? sender, RoutedEventArgs eventArgs)
+    private async void OnCopyServerHostClick(object? sender, RoutedEventArgs eventArgs)
     {
         if (sender is Control { DataContext: ServerProfile profile })
         {
-            await OpenScpTransferWindowAsync(profile, ScpTransferDirection.Download);
+            await CopyTextToClipboardAsync(profile.Host);
+        }
+    }
+
+    private async Task CopyTextToClipboardAsync(string text)
+    {
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null)
+        {
+            await clipboard.SetTextAsync(text);
         }
     }
 

@@ -69,27 +69,27 @@
         <Border Grid.Row="2" Background="White" BorderBrush="#DDE3E8" BorderThickness="1" CornerRadius="6">
           <Grid RowDefinitions="42,*">
             <Border Grid.Row="0" Background="#F1F4F6" Padding="16,0" BorderBrush="#DDE3E8" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="1.4*,1.7*,1.1*,1*,1.3*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+              <Grid ColumnDefinitions="1.25*,Auto,1.5*,Auto,1.1*,1*,1.3*,Auto,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
                 <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
-                <TextBlock Grid.Column="1" Text="主机" Classes="tableHeader" />
-                <TextBlock Grid.Column="2" Text="用户" Classes="tableHeader" />
-                <TextBlock Grid.Column="3" Text="认证" Classes="tableHeader" />
-                <TextBlock Grid.Column="4" Text="最近连接" Classes="tableHeader" />
+                <TextBlock Grid.Column="2" Text="主机" Classes="tableHeader" />
+                <TextBlock Grid.Column="4" Text="用户" Classes="tableHeader" />
+                <TextBlock Grid.Column="5" Text="认证" Classes="tableHeader" />
+                <TextBlock Grid.Column="6" Text="最近连接" Classes="tableHeader" />
               </Grid>
             </Border>
             <ListBox Grid.Row="1" ItemsSource="{Binding VisibleProfiles}" BorderThickness="0">
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <Border Padding="16,10" BorderBrush="#E8EDF0" BorderThickness="0,0,0,1" DoubleTapped="OnServerDoubleTapped">
-                    <Grid ColumnDefinitions="1.4*,1.7*,1.1*,1*,1.3*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="1.25*,Auto,1.5*,Auto,1.1*,1*,1.3*,Auto,Auto,Auto" ColumnSpacing="12">
                       <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding Host}" Classes="mono" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding Username}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Text="{Binding AuthType}" Foreground="#667785" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="4" Text="{Binding LastConnectedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#667785" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Button Grid.Column="5" Classes="row" Content="编辑" Command="{Binding DataContext.EditServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
-                      <Button Grid.Column="6" Classes="row" Content="上传" Click="OnUploadClick" />
-                      <Button Grid.Column="7" Classes="row" Content="下载" Click="OnDownloadClick" />
+                      <Button Grid.Column="1" Classes="row" Content="复制" Click="OnCopyServerNameClick" />
+                      <TextBlock Grid.Column="2" Text="{Binding Host}" Classes="mono" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Button Grid.Column="3" Classes="row" Content="复制" Click="OnCopyServerHostClick" />
+                      <TextBlock Grid.Column="4" Text="{Binding Username}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="5" Text="{Binding AuthType}" Foreground="#667785" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="6" Text="{Binding LastConnectedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#667785" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Button Grid.Column="7" Classes="row" Content="编辑" Command="{Binding DataContext.EditServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                       <Button Grid.Column="8" Classes="row" Content="连接" Command="{Binding DataContext.ConnectServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                       <Button Grid.Column="9" Classes="rowDanger" Content="删除" Command="{Binding DataContext.DeleteServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                     </Grid>
