@@ -16,6 +16,7 @@ public sealed class AppSettingsRepositoryTests
             var expected = new AppSettings
             {
                 Theme = ApplicationTheme.Dark,
+                TerminalThemePreset = "Dracula",
                 TerminalFont = "JetBrains Mono",
                 TerminalFontSize = 16,
                 TerminalLineHeight = 1.4,
@@ -36,6 +37,7 @@ public sealed class AppSettingsRepositoryTests
 
             var actual = result.Value;
             Assert.Equal(expected.Theme, actual.Theme);
+            Assert.Equal(expected.TerminalThemePreset, actual.TerminalThemePreset);
             Assert.Equal(expected.TerminalFont, actual.TerminalFont);
             Assert.Equal(expected.TerminalFontSize, actual.TerminalFontSize);
             Assert.Equal(expected.TerminalLineHeight, actual.TerminalLineHeight);

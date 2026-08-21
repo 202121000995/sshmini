@@ -1,9 +1,11 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using SSHMini.App.Controls;
 using SSHMini.App.ViewModels;
 using SSHMini.Core.Models;
 using SSHMini.Core.Services;
@@ -19,9 +21,7 @@ public partial class MainWindow : Window
     private readonly ISystemSshLocator? _sshLocator;
     private readonly PrivateKeyMaterialStore _privateKeyMaterialStore;
     private readonly SyncCredentialVault _syncCredentialVault;
-    private readonly HashSet<TerminalWorkspaceWindow> _terminalWindows = [];
     private readonly Dictionary<string, string> _transientPasswords = new(StringComparer.Ordinal);
-    private TerminalWorkspaceWindow? _lastActiveTerminal;
     private string? _syncMasterPassword;
 
     public MainWindow(
@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Closed += OnClosed;
         PropertyChanged += OnWindowPropertyChanged;
+
         _viewModel.AddServerRequested += OnAddServerRequested;
         _viewModel.EditServerRequested += OnEditServerRequested;
         _viewModel.DeleteServerRequested += OnDeleteServerRequested;
@@ -49,6 +50,11 @@ public partial class MainWindow : Window
         _viewModel.ManageGroupsRequested += OnManageGroupsRequested;
         _viewModel.ImportConfigurationRequested += OnImportConfigurationRequested;
         _viewModel.ExportConfigurationRequested += OnExportConfigurationRequested;
+        _viewModel.CloseWorkspaceRequested += OnCloseWorkspaceRequested;
+        _viewModel.DuplicateWorkspaceRequested += OnDuplicateWorkspaceRequested;
+        _viewModel.ReconnectWorkspaceRequested += OnReconnectWorkspaceRequested;
+        _viewModel.CloseOtherWorkspacesRequested += OnCloseOtherWorkspacesRequested;
+        _viewModel.CloseWorkspacesToRightRequested += OnCloseWorkspacesToRightRequested;
         _viewModel.RecoveryWarning += OnRecoveryWarning;
         _viewModel.OperationFailed += OnOperationFailed;
         _viewModel.SettingsChanged += OnSettingsChanged;
@@ -59,6 +65,7 @@ public partial class MainWindow : Window
         try
         {
             await _viewModel.InitializeAsync(CancellationToken.None);
+            ApplyTheme(_viewModel.GetSettings().Theme);
         }
         catch (Exception exception)
         {
@@ -960,16 +967,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var terminalWindow = _lastActiveTerminal;
-        if (terminalWindow is null || !_terminalWindows.Contains(terminalWindow))
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace is null || workspace.Session.State != SessionState.Connected)
         {
-            await ConfirmationDialog.ShowInformationAsync(this, "SSH 未连接", "请先打开并完成认证的终端，再执行快捷命令。");
-            return;
-        }
-
-        if (!terminalWindow.IsConnected)
-        {
-            await ConfirmationDialog.ShowInformationAsync(this, "SSH 未连接", "目标服务器尚未建立 SSH 会话。");
+            await ConfirmationDialog.ShowInformationAsync(this, "SSH 未连接", "请先打开并连接终端会话，再执行快捷命令。");
             return;
         }
 
@@ -982,10 +983,9 @@ public partial class MainWindow : Window
             }
         }
 
-        terminalWindow.ActivateWorkspace();
         try
         {
-            await terminalWindow.ExecuteQuickCommandAsync(command, CancellationToken.None);
+            await ExecuteQuickCommandAsync(workspace, command, CancellationToken.None);
         }
         catch (Exception exception)
         {
@@ -995,34 +995,26 @@ public partial class MainWindow : Window
 
     private void RefreshTerminalQuickCommands()
     {
-        foreach (var terminalWindow in _terminalWindows)
+        var commands = _viewModel.GetQuickCommands();
+        foreach (var workspace in _viewModel.Workspaces)
         {
-            terminalWindow.UpdateQuickCommands(_viewModel.GetQuickCommands());
+            workspace.UpdateCommands(commands);
         }
     }
 
-    private async Task ConnectProfileAsync(ServerProfile profile)
+    private async Task<TerminalWorkspaceViewModel?> CreateWorkspaceForProfileAsync(ServerProfile profile)
     {
-        var existingWorkspace = _terminalWindows.FirstOrDefault(window => window.HasServer(profile.Id));
-        if (existingWorkspace is not null)
-        {
-            existingWorkspace.SelectServer(profile.Id);
-            existingWorkspace.ActivateWorkspace();
-            _lastActiveTerminal = existingWorkspace;
-            return;
-        }
-
         if (_pseudoTerminalFactory is null || _sshLocator is null)
         {
             await ConfirmationDialog.ShowInformationAsync(this, "SSH 不可用", "此平台尚未提供 SSH 终端实现。");
-            return;
+            return null;
         }
 
         var sshExecutable = await _sshLocator.FindExecutableAsync("ssh", CancellationToken.None);
         if (sshExecutable is null)
         {
             await ConfirmationDialog.ShowInformationAsync(this, "未找到 SSH", "请安装系统 OpenSSH 客户端后重试。");
-            return;
+            return null;
         }
 
         var settings = _viewModel.GetSettings();
@@ -1041,7 +1033,7 @@ public partial class MainWindow : Window
         {
             await ConfirmationDialog.ShowInformationAsync(this, "无法使用代理", "请检查所选代理或跳板服务器配置。");
             System.Diagnostics.Trace.TraceError($"Proxy resolution failed: {exception.GetType().Name}.");
-            return;
+            return null;
         }
 
         _transientPasswords.TryGetValue(profile.Id, out var transientPassword);
@@ -1058,99 +1050,463 @@ public partial class MainWindow : Window
             sftpExecutable is null
                 ? null
                 : new SftpFileManager(profile, _pseudoTerminalFactory, sftpExecutable, proxy, transientPassword));
-        var terminalWindow = GetReusableTerminalWorkspace();
-        if (terminalWindow is null)
+
+        return new TerminalWorkspaceViewModel(session, settings, _viewModel.GetQuickCommands());
+    }
+
+    private async Task ConnectProfileAsync(ServerProfile profile)
+    {
+        var workspace = await CreateWorkspaceForProfileAsync(profile);
+        if (workspace is null)
         {
-            terminalWindow = new TerminalWorkspaceWindow(session, settings, _viewModel.GetQuickCommands());
-            terminalWindow.Closed += OnTerminalWorkspaceClosed;
-            terminalWindow.Activated += OnTerminalWorkspaceActivated;
-            _terminalWindows.Add(terminalWindow);
-        }
-        else
-        {
-            terminalWindow.AddSession(session, settings, _viewModel.GetQuickCommands());
+            return;
         }
 
-        terminalWindow.ActivateWorkspace();
-        _lastActiveTerminal = terminalWindow;
+        _viewModel.Workspaces.Add(workspace);
+        _viewModel.SelectedWorkspace = workspace;
 
         try
         {
-            await terminalWindow.ConnectSessionAsync(profile.Id, CancellationToken.None);
+            await workspace.Session.ConnectAsync(CancellationToken.None);
             var updatedProfile = profile.Clone();
             updatedProfile.LastConnectedAt = DateTimeOffset.UtcNow;
             await _viewModel.SaveProfileAsync(updatedProfile, CancellationToken.None);
         }
         catch (Exception exception)
         {
-            await terminalWindow.CloseSessionAsync(profile.Id);
+            await CloseWorkspaceAsync(workspace);
             await ConfirmationDialog.ShowInformationAsync(this, "无法启动 SSH", "无法启动 SSH 进程。请检查服务器信息和系统 SSH 安装。");
             System.Diagnostics.Trace.TraceError($"SSH start failed: {exception.GetType().Name}.");
         }
     }
 
-    private TerminalWorkspaceWindow? GetReusableTerminalWorkspace()
+    private async void OnCloseWorkspaceRequested(object? sender, TerminalWorkspaceViewModel workspace)
     {
-        if (_lastActiveTerminal is not null && _terminalWindows.Contains(_lastActiveTerminal))
-        {
-            return _lastActiveTerminal;
-        }
-
-        return _terminalWindows.LastOrDefault();
+        await CloseWorkspaceAsync(workspace);
     }
 
-    private void OnTerminalWorkspaceClosed(object? sender, EventArgs eventArgs)
+    private async Task CloseWorkspaceAsync(TerminalWorkspaceViewModel workspace)
     {
-        if (sender is not TerminalWorkspaceWindow window)
+        if (!_viewModel.Workspaces.Remove(workspace))
         {
             return;
         }
 
-        window.Closed -= OnTerminalWorkspaceClosed;
-        window.Activated -= OnTerminalWorkspaceActivated;
-        _terminalWindows.Remove(window);
-        if (ReferenceEquals(_lastActiveTerminal, window))
+        if (ReferenceEquals(_viewModel.SelectedWorkspace, workspace))
         {
-            _lastActiveTerminal = _terminalWindows.LastOrDefault();
-        }
-    }
-
-    private void OnTerminalWorkspaceActivated(object? sender, EventArgs eventArgs)
-    {
-        if (sender is TerminalWorkspaceWindow window)
-        {
-            _lastActiveTerminal = window;
-        }
-    }
-
-    private async Task OpenScpTransferWindowAsync(ServerProfile profile, ScpTransferDirection direction)
-    {
-        if (_pseudoTerminalFactory is null || _sshLocator is null)
-        {
-            await ConfirmationDialog.ShowInformationAsync(this, "scp 不可用", "此平台尚未提供 SCP 终端实现。");
-            return;
+            _viewModel.SelectedWorkspace = _viewModel.Workspaces.LastOrDefault();
         }
 
-        var scpExecutable = await _sshLocator.FindExecutableAsync("scp", CancellationToken.None);
-        if (scpExecutable is null)
-        {
-            await ConfirmationDialog.ShowInformationAsync(this, "未找到 scp", "请安装系统 OpenSSH 客户端后重试。");
-            return;
-        }
-
-        ResolvedProxy? proxy;
         try
         {
-            proxy = await ResolveProxyAsync(profile);
+            await workspace.DisposeAsync();
         }
         catch (Exception exception)
         {
-            await ConfirmationDialog.ShowInformationAsync(this, "无法使用代理", "请检查所选代理或跳板服务器配置。");
-            System.Diagnostics.Trace.TraceError($"SCP proxy resolution failed: {exception.GetType().Name}.");
+            System.Diagnostics.Trace.TraceError($"Workspace disposal failed: {exception.GetType().Name}.");
+        }
+    }
+
+    private async void OnDuplicateWorkspaceRequested(object? sender, TerminalWorkspaceViewModel workspace)
+    {
+        var profile = workspace.Session.Profile;
+        if (profile is not null)
+        {
+            await ConnectProfileAsync(profile.Clone());
+        }
+    }
+
+    private async void OnReconnectWorkspaceRequested(object? sender, TerminalWorkspaceViewModel workspace)
+    {
+        var profile = workspace.Session.Profile;
+        var index = _viewModel.Workspaces.IndexOf(workspace);
+        if (index < 0 || profile is null)
+        {
             return;
         }
 
-        new ScpTransferWindow(profile, direction, _pseudoTerminalFactory, scpExecutable, proxy).Show();
+        try
+        {
+            await workspace.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Old workspace dispose before reconnect: {ex.Message}");
+        }
+
+        var newWorkspace = await CreateWorkspaceForProfileAsync(profile);
+        if (newWorkspace is null)
+        {
+            _viewModel.Workspaces.Remove(workspace);
+            return;
+        }
+
+        _viewModel.Workspaces[index] = newWorkspace;
+        if (ReferenceEquals(_viewModel.SelectedWorkspace, workspace))
+        {
+            _viewModel.SelectedWorkspace = newWorkspace;
+        }
+
+        try
+        {
+            await newWorkspace.Session.ConnectAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ConfirmationDialog.ShowInformationAsync(this, "重连失败", "无法重新建立 SSH 连接。");
+            System.Diagnostics.Trace.TraceError($"Reconnect failed: {exception.GetType().Name}.");
+        }
+    }
+
+    private async void OnCloseOtherWorkspacesRequested(object? sender, TerminalWorkspaceViewModel targetWorkspace)
+    {
+        var others = _viewModel.Workspaces.Where(w => !ReferenceEquals(w, targetWorkspace)).ToList();
+        foreach (var other in others)
+        {
+            await CloseWorkspaceAsync(other);
+        }
+    }
+
+    private async void OnCloseWorkspacesToRightRequested(object? sender, TerminalWorkspaceViewModel targetWorkspace)
+    {
+        var index = _viewModel.Workspaces.IndexOf(targetWorkspace);
+        if (index < 0) return;
+
+        var toRight = _viewModel.Workspaces.Skip(index + 1).ToList();
+        foreach (var ws in toRight)
+        {
+            await CloseWorkspaceAsync(ws);
+        }
+    }
+
+    private async void OnRunSelectedQuickCommandClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        var command = workspace?.SelectedQuickCommand;
+        if (workspace is null || command is null || workspace.Session.State != SessionState.Connected)
+        {
+            return;
+        }
+
+        if (QuickCommandSafety.RequiresExecutionConfirmation(command.Command))
+        {
+            var confirmed = await ConfirmationDialog.ShowConfirmationAsync(
+                this,
+                "确认执行快捷命令",
+                "该命令包含高风险关键字，立即执行前需要确认。",
+                "立即执行");
+            if (confirmed != true)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            await ExecuteQuickCommandAsync(workspace, command, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Trace.TraceError($"Quick command execution failed: {exception.GetType().Name}.");
+        }
+    }
+
+    private async void OnCopySelectedQuickCommandClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        var command = _viewModel.SelectedWorkspace?.SelectedQuickCommand;
+        if (command is null)
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null)
+        {
+            await clipboard.SetTextAsync(command.Command);
+        }
+    }
+
+    private async void OnClearTerminalClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace is not null)
+        {
+            try
+            {
+                await workspace.Session.WriteAsync("\x0c"u8.ToArray(), CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Trace.TraceError($"Clear terminal failed: {exception.GetType().Name}.");
+            }
+        }
+    }
+
+    private async void OnTerminalInput(object? sender, ReadOnlyMemory<byte> input)
+    {
+        try
+        {
+            var workspace = _viewModel.SelectedWorkspace;
+            if (workspace is null)
+            {
+                return;
+            }
+
+            await workspace.Session.WriteAsync(input, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Trace.TraceError($"Terminal input failed: {exception.GetType().Name}.");
+        }
+    }
+
+    private void OnTerminalSizeChanged(object? sender, TerminalSize size) =>
+        _viewModel.SelectedWorkspace?.Session.Resize(size);
+
+    private async void OnTerminalPasteRequested(object? sender, TerminalPasteEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace is null)
+        {
+            return;
+        }
+
+        if (eventArgs.LineCount > 1 && workspace.ConfirmMultilinePaste)
+        {
+            var confirmed = await ConfirmationDialog.ShowConfirmationAsync(
+                this,
+                "粘贴多行文本",
+                $"要粘贴 {eventArgs.LineCount} 行到终端吗？",
+                "粘贴");
+            if (confirmed != true)
+            {
+                return;
+            }
+        }
+
+        bool bracketedPaste;
+        lock (workspace.Session.Screen.SynchronizationRoot)
+        {
+            bracketedPaste = workspace.Session.Screen.BracketedPaste;
+        }
+
+        try
+        {
+            await workspace.Session.WriteAsync(
+                TerminalInputEncoder.EncodeText(eventArgs.Text, bracketedPaste),
+                CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Trace.TraceError($"Terminal paste failed: {exception.GetType().Name}.");
+        }
+    }
+
+    private async void OnToggleSftpClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace is null || !workspace.Sftp.IsAvailable)
+        {
+            return;
+        }
+
+        try
+        {
+            if (workspace.Sftp.IsOpen)
+            {
+                await workspace.Sftp.CloseAsync(CancellationToken.None);
+            }
+            else
+            {
+                await workspace.Sftp.OpenAsync(CancellationToken.None);
+            }
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private async void OnRefreshSftpClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace?.Sftp.IsOpen != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await workspace.Sftp.RefreshAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private async void OnUploadSftpClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace?.Sftp.IsOpen != true)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "选择要上传的文件",
+            AllowMultiple = true
+        });
+        var paths = files
+            .Select(static file => file.TryGetLocalPath())
+            .Where(static path => !string.IsNullOrWhiteSpace(path))
+            .Cast<string>()
+            .ToArray();
+        if (paths.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await workspace.Sftp.UploadAsync(paths, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private async void OnSftpTreeSelectionChanged(object? sender, SelectionChangedEventArgs eventArgs)
+    {
+        if (sender is not TreeView { SelectedItem: SftpDirectoryNodeViewModel node }
+            || _viewModel.SelectedWorkspace is not { Sftp.IsOpen: true } workspace
+            || string.Equals(workspace.Sftp.CurrentDirectory, node.Path, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        try
+        {
+            await workspace.Sftp.NavigateAsync(node, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private async void OnSftpEntryDoubleTapped(object? sender, TappedEventArgs eventArgs)
+    {
+        if (sender is not Control { DataContext: SftpFileEntryViewModel entry } || !entry.IsDirectory)
+        {
+            return;
+        }
+
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await workspace.Sftp.OpenEntryAsync(entry, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private async void OnDownloadSftpEntryClick(object? sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is not MenuItem { DataContext: SftpFileEntryViewModel entry } || entry.IsDirectory)
+        {
+            return;
+        }
+
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace is null)
+        {
+            return;
+        }
+
+        var destination = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "保存下载文件",
+            SuggestedFileName = entry.Name,
+            ShowOverwritePrompt = true
+        });
+        var localPath = destination?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(localPath))
+        {
+            return;
+        }
+
+        try
+        {
+            await workspace.Sftp.DownloadAsync(entry, localPath, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private void OnSftpDragOver(object? sender, DragEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        var files = eventArgs.DataTransfer.TryGetFiles();
+        eventArgs.DragEffects = workspace?.Sftp.IsOpen == true && files?.Any(static file => file is IStorageFile) == true
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        eventArgs.Handled = true;
+    }
+
+    private async void OnSftpDrop(object? sender, DragEventArgs eventArgs)
+    {
+        var workspace = _viewModel.SelectedWorkspace;
+        if (workspace?.Sftp.IsOpen != true)
+        {
+            return;
+        }
+
+        var paths = eventArgs.DataTransfer.TryGetFiles()?
+            .OfType<IStorageFile>()
+            .Select(static file => file.TryGetLocalPath())
+            .Where(static path => !string.IsNullOrWhiteSpace(path))
+            .Cast<string>()
+            .ToArray() ?? [];
+        if (paths.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await workspace.Sftp.UploadAsync(paths, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            await ShowSftpFailureAsync(exception);
+        }
+    }
+
+    private Task ShowSftpFailureAsync(Exception exception)
+    {
+        System.Diagnostics.Trace.TraceError($"SFTP operation failed: {exception.GetType().Name}.");
+        return ConfirmationDialog.ShowInformationAsync(this, "SFTP 操作失败", "无法完成文件操作。请检查认证、SFTP 服务、远程路径和权限。");
+    }
+
+    private static async Task ExecuteQuickCommandAsync(
+        TerminalWorkspaceViewModel workspace,
+        QuickCommand command,
+        CancellationToken cancellationToken)
+    {
+        await workspace.Session.WriteAsync(Encoding.UTF8.GetBytes(command.Command), cancellationToken);
+        await workspace.Session.WriteAsync("\r"u8.ToArray(), cancellationToken);
     }
 
     private async Task<ResolvedProxy?> ResolveProxyAsync(ServerProfile profile)
@@ -1192,9 +1548,9 @@ public partial class MainWindow : Window
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
         ApplyTheme(settings.Theme);
-        foreach (var terminalWindow in _terminalWindows)
+        foreach (var workspace in _viewModel.Workspaces)
         {
-            terminalWindow.ApplySettings(settings);
+            workspace.ApplySettings(settings);
         }
     }
 
@@ -1230,7 +1586,7 @@ public partial class MainWindow : Window
         };
     }
 
-    private void OnClosed(object? sender, EventArgs eventArgs)
+    private async void OnClosed(object? sender, EventArgs eventArgs)
     {
         Opened -= OnOpened;
         Closing -= OnClosing;
@@ -1243,9 +1599,30 @@ public partial class MainWindow : Window
         _viewModel.ManageGroupsRequested -= OnManageGroupsRequested;
         _viewModel.ImportConfigurationRequested -= OnImportConfigurationRequested;
         _viewModel.ExportConfigurationRequested -= OnExportConfigurationRequested;
+        _viewModel.CloseWorkspaceRequested -= OnCloseWorkspaceRequested;
+        _viewModel.DuplicateWorkspaceRequested -= OnDuplicateWorkspaceRequested;
+        _viewModel.ReconnectWorkspaceRequested -= OnReconnectWorkspaceRequested;
+        _viewModel.CloseOtherWorkspacesRequested -= OnCloseOtherWorkspacesRequested;
+        _viewModel.CloseWorkspacesToRightRequested -= OnCloseWorkspacesToRightRequested;
         _viewModel.RecoveryWarning -= OnRecoveryWarning;
         _viewModel.OperationFailed -= OnOperationFailed;
         _viewModel.SettingsChanged -= OnSettingsChanged;
+
+        var workspaces = _viewModel.Workspaces.ToArray();
+        _viewModel.Workspaces.Clear();
+        _viewModel.SelectedWorkspace = null;
+        foreach (var ws in workspaces)
+        {
+            try
+            {
+                await ws.DisposeAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError($"Closed workspace disposal error: {ex.Message}");
+            }
+        }
+
         _transientPasswords.Clear();
         _syncMasterPassword = null;
     }

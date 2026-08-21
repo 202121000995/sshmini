@@ -1,31 +1,40 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia.Media;
+using SSHMini.App.Models;
 using SSHMini.Core.Models;
 
 namespace SSHMini.App.ViewModels;
 
 public sealed class TerminalWorkspaceViewModel : ViewModelBase, IAsyncDisposable
 {
+    private static readonly IBrush GreenBrush = new SolidColorBrush(Color.Parse("#10B981"));
+    private static readonly IBrush AmberBrush = new SolidColorBrush(Color.Parse("#F59E0B"));
+    private static readonly IBrush GrayBrush = new SolidColorBrush(Color.Parse("#64748B"));
+    private static readonly IBrush RedBrush = new SolidColorBrush(Color.Parse("#EF4444"));
+
     private string _terminalFont = "Menlo, Monaco, Cascadia Mono, Consolas";
     private double _terminalFontSize = 14;
     private double _terminalLineHeight = 1.1;
     private CursorStyle _cursorStyle = CursorStyle.Block;
     private bool _cursorBlink = true;
-    private Color _defaultForeground = Color.Parse("#DDE4EA");
-    private Color _defaultBackground = Color.Parse("#111318");
-    private IBrush _terminalBackground = new SolidColorBrush(Color.Parse("#10161B"));
-    private IBrush _headerBackground = new SolidColorBrush(Color.Parse("#161F26"));
-    private IBrush _commandBarBackground = new SolidColorBrush(Color.Parse("#111A20"));
-    private IBrush _terminalBorder = new SolidColorBrush(Color.Parse("#2D3A43"));
-    private IBrush _primaryText = new SolidColorBrush(Color.Parse("#F3F7F8"));
-    private IBrush _mutedText = new SolidColorBrush(Color.Parse("#8EA1AD"));
-    private IBrush _onlineText = new SolidColorBrush(Color.Parse("#70D6B5"));
-    private IBrush _commandBackground = new SolidColorBrush(Color.Parse("#203039"));
-    private IBrush _commandBorder = new SolidColorBrush(Color.Parse("#314551"));
-    private IBrush _commandText = new SolidColorBrush(Color.Parse("#D7E7E9"));
+    private Color _defaultForeground = Color.Parse("#ABB2BF");
+    private Color _defaultBackground = Color.Parse("#1E222B");
+    private IBrush _terminalBackground = new SolidColorBrush(Color.Parse("#1E222B"));
+    private IBrush _headerBackground = new SolidColorBrush(Color.Parse("#181B22"));
+    private IBrush _commandBarBackground = new SolidColorBrush(Color.Parse("#14171D"));
+    private IBrush _terminalBorder = new SolidColorBrush(Color.Parse("#2C313C"));
+    private IBrush _primaryText = new SolidColorBrush(Color.Parse("#ECEFF4"));
+    private IBrush _mutedText = new SolidColorBrush(Color.Parse("#828997"));
+    private IBrush _onlineText = new SolidColorBrush(Color.Parse("#98C379"));
+    private IBrush _commandBackground = new SolidColorBrush(Color.Parse("#282C34"));
+    private IBrush _commandBorder = new SolidColorBrush(Color.Parse("#3E4451"));
+    private IBrush _commandText = new SolidColorBrush(Color.Parse("#DCDFE4"));
     private readonly List<QuickCommand> _allCommands = [];
     private string _quickCommandSearchText = string.Empty;
     private QuickCommand? _selectedQuickCommand;
+    private TerminalThemePreset _selectedTheme = TerminalThemePreset.Default;
+
     public TerminalWorkspaceViewModel(
         SessionTabViewModel session,
         AppSettings settings,
@@ -33,6 +42,7 @@ public sealed class TerminalWorkspaceViewModel : ViewModelBase, IAsyncDisposable
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
         Sftp = new SftpFileManagerViewModel(Session.Sftp);
+        Session.PropertyChanged += OnSessionPropertyChanged;
         ApplySettings(settings);
         UpdateCommands(commands);
     }
@@ -42,6 +52,40 @@ public sealed class TerminalWorkspaceViewModel : ViewModelBase, IAsyncDisposable
     public SftpFileManagerViewModel Sftp { get; }
 
     public ObservableCollection<QuickCommand> Commands { get; } = [];
+
+    public IReadOnlyList<TerminalThemePreset> AvailableThemes => TerminalThemePreset.AllPresets;
+
+    public TerminalThemePreset SelectedTheme
+    {
+        get => _selectedTheme;
+        set
+        {
+            if (SetProperty(ref _selectedTheme, value))
+            {
+                ApplyThemePreset(value);
+            }
+        }
+    }
+
+    public IBrush StatusDotBrush => Session.State switch
+    {
+        SessionState.Connected => GreenBrush,
+        SessionState.Connecting => AmberBrush,
+        SessionState.Disconnecting => GrayBrush,
+        SessionState.Disconnected => GrayBrush,
+        SessionState.Failed => RedBrush,
+        _ => GrayBrush
+    };
+
+    public string StatusText => Session.State switch
+    {
+        SessionState.Connected => "已连接 (SSH2)",
+        SessionState.Connecting => "正在连接...",
+        SessionState.Disconnecting => "正在断开...",
+        SessionState.Disconnected => "已断开",
+        SessionState.Failed => "连接失败",
+        _ => "准备就绪"
+    };
 
     public string QuickCommandSearchText
     {
@@ -180,30 +224,36 @@ public sealed class TerminalWorkspaceViewModel : ViewModelBase, IAsyncDisposable
         CursorStyle = settings.CursorStyle;
         CursorBlink = settings.CursorBlink;
         ConfirmMultilinePaste = settings.ConfirmMultilinePaste;
-        ApplyPalette(settings.Theme == ApplicationTheme.Light);
+
+        var targetPreset = TerminalThemePreset.AllPresets.FirstOrDefault(p =>
+            string.Equals(p.Name, settings.TerminalThemePreset, StringComparison.OrdinalIgnoreCase))
+            ?? (settings.Theme == ApplicationTheme.Light
+                ? TerminalThemePreset.AllPresets.First(p => p.Name == "Clean Light")
+                : TerminalThemePreset.Default);
+        SelectedTheme = targetPreset;
+
         lock (Session.Screen.SynchronizationRoot)
         {
             Session.Screen.SetScrollbackCapacity(settings.ScrollbackLines);
         }
     }
 
-    private void ApplyPalette(bool light)
+    public void ApplyThemePreset(TerminalThemePreset preset)
     {
-        DefaultForeground = Color.Parse(light ? "#17212B" : "#DDE4EA");
-        DefaultBackground = Color.Parse(light ? "#FFFFFF" : "#111318");
-        TerminalBackground = Brush(light ? "#FFFFFF" : "#10161B");
-        HeaderBackground = Brush(light ? "#F7F9FA" : "#161F26");
-        CommandBarBackground = Brush(light ? "#F1F4F6" : "#111A20");
-        TerminalBorder = Brush(light ? "#D7E0E5" : "#2D3A43");
-        PrimaryText = Brush(light ? "#17212B" : "#F3F7F8");
-        MutedText = Brush(light ? "#667785" : "#8EA1AD");
-        OnlineText = Brush(light ? "#0F766E" : "#70D6B5");
-        CommandBackground = Brush(light ? "#FFFFFF" : "#203039");
-        CommandBorder = Brush(light ? "#C9D3DA" : "#314551");
-        CommandText = Brush(light ? "#24313B" : "#D7E7E9");
+        ArgumentNullException.ThrowIfNull(preset);
+        DefaultForeground = preset.ForegroundColor;
+        DefaultBackground = preset.BackgroundColor;
+        TerminalBackground = new SolidColorBrush(preset.BackgroundColor);
+        HeaderBackground = new SolidColorBrush(preset.HeaderBgColor);
+        CommandBarBackground = new SolidColorBrush(preset.CommandBarBgColor);
+        TerminalBorder = new SolidColorBrush(preset.BorderColor);
+        PrimaryText = new SolidColorBrush(preset.PrimaryTextColor);
+        MutedText = new SolidColorBrush(preset.MutedTextColor);
+        OnlineText = new SolidColorBrush(preset.OnlineTextColor);
+        CommandBackground = new SolidColorBrush(preset.CommandBgColor);
+        CommandBorder = new SolidColorBrush(preset.CommandBorderColor);
+        CommandText = new SolidColorBrush(preset.CommandTextColor);
     }
-
-    private static IBrush Brush(string value) => new SolidColorBrush(Color.Parse(value));
 
     public void UpdateCommands(IEnumerable<QuickCommand> commands)
     {
@@ -217,7 +267,20 @@ public sealed class TerminalWorkspaceViewModel : ViewModelBase, IAsyncDisposable
         RefreshCommandResults();
     }
 
-    public ValueTask DisposeAsync() => Session.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        Session.PropertyChanged -= OnSessionPropertyChanged;
+        return Session.DisposeAsync();
+    }
+
+    private void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SessionTabViewModel.State))
+        {
+            OnPropertyChanged(nameof(StatusDotBrush));
+            OnPropertyChanged(nameof(StatusText));
+        }
+    }
 
     private void RefreshCommandResults()
     {

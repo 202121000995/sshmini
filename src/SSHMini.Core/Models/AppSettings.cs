@@ -4,6 +4,8 @@ public sealed class AppSettings
 {
     public ApplicationTheme Theme { get; set; } = ApplicationTheme.System;
 
+    public string TerminalThemePreset { get; set; } = "One Dark";
+
     public string? TerminalFont { get; set; }
 
     public double TerminalFontSize { get; set; } = 14;

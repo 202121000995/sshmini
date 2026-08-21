@@ -36,10 +36,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string? _groupFilter;
     private string _searchText = string.Empty;
     private string _filterTitle = "全部服务器";
-    private string _systemSshStatus = "正在检测系统 SSH";
+    private string _systemSshStatus = "系统 SSH 可用";
     private int _searchVersion;
     private Task? _searchRefreshTask;
     private WorkspacePage _activePage = WorkspacePage.Servers;
+    private TerminalWorkspaceViewModel? _selectedWorkspace;
 
     private const string DefaultTerminalFont = "Menlo, Monaco, Cascadia Mono, Consolas";
 
@@ -62,6 +63,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         _settingsRepository = settingsRepository ?? throw new ArgumentNullException(nameof(settingsRepository));
         _configurationImportExportService = configurationImportExportService
             ?? throw new ArgumentNullException(nameof(configurationImportExportService));
+
         AddServerCommand = new RelayCommand(_ => AddServerRequested?.Invoke(this, EventArgs.Empty));
         EditServerCommand = new RelayCommand(profile =>
         {
@@ -108,6 +110,57 @@ public sealed class MainWindowViewModel : ViewModelBase
                 QuickCommandRequested?.Invoke(this, CloneQuickCommand(quickCommand));
             }
         });
+
+        SelectDashboardCommand = new RelayCommand(_ => SelectedWorkspace = null);
+        SelectWorkspaceCommand = new RelayCommand(workspace =>
+        {
+            if (workspace is TerminalWorkspaceViewModel ws)
+            {
+                SelectedWorkspace = ws;
+            }
+        });
+        CloseWorkspaceCommand = new RelayCommand(workspace =>
+        {
+            if (workspace is TerminalWorkspaceViewModel ws)
+            {
+                CloseWorkspaceRequested?.Invoke(this, ws);
+            }
+        });
+        DuplicateWorkspaceCommand = new RelayCommand(workspace =>
+        {
+            if (workspace is TerminalWorkspaceViewModel ws)
+            {
+                DuplicateWorkspaceRequested?.Invoke(this, ws);
+            }
+        });
+        ReconnectWorkspaceCommand = new RelayCommand(workspace =>
+        {
+            if (workspace is TerminalWorkspaceViewModel ws)
+            {
+                ReconnectWorkspaceRequested?.Invoke(this, ws);
+            }
+        });
+        CloseOtherWorkspacesCommand = new RelayCommand(workspace =>
+        {
+            if (workspace is TerminalWorkspaceViewModel ws)
+            {
+                CloseOtherWorkspacesRequested?.Invoke(this, ws);
+            }
+        });
+        CloseWorkspacesToRightCommand = new RelayCommand(workspace =>
+        {
+            if (workspace is TerminalWorkspaceViewModel ws)
+            {
+                CloseWorkspacesToRightRequested?.Invoke(this, ws);
+            }
+        });
+        QuickConnectCommand = new RelayCommand(profile =>
+        {
+            if (profile is ServerProfile server)
+            {
+                ConnectServerRequested?.Invoke(this, server.Clone());
+            }
+        });
     }
 
     public ObservableCollection<ServerProfile> VisibleProfiles { get; } = [];
@@ -123,6 +176,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ObservableCollection<ProxyDefinition> Proxies { get; } = [];
 
     public ObservableCollection<SyncRemoteConnection> SyncRemotes { get; } = [];
+
+    public ObservableCollection<TerminalWorkspaceViewModel> Workspaces { get; } = [];
 
     public RelayCommand AddServerCommand { get; }
 
@@ -156,6 +211,44 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public RelayCommand RunQuickCommandCommand { get; }
 
+    public RelayCommand SelectDashboardCommand { get; }
+
+    public RelayCommand SelectWorkspaceCommand { get; }
+
+    public RelayCommand CloseWorkspaceCommand { get; }
+
+    public RelayCommand DuplicateWorkspaceCommand { get; }
+
+    public RelayCommand ReconnectWorkspaceCommand { get; }
+
+    public RelayCommand CloseOtherWorkspacesCommand { get; }
+
+    public RelayCommand CloseWorkspacesToRightCommand { get; }
+
+    public RelayCommand QuickConnectCommand { get; }
+
+    public TerminalWorkspaceViewModel? SelectedWorkspace
+    {
+        get => _selectedWorkspace;
+        set
+        {
+            if (SetProperty(ref _selectedWorkspace, value))
+            {
+                OnPropertyChanged(nameof(IsDashboardSelected));
+                OnPropertyChanged(nameof(IsTerminalSelected));
+                OnPropertyChanged(nameof(ActiveWindowTitle));
+            }
+        }
+    }
+
+    public bool IsDashboardSelected => SelectedWorkspace is null;
+
+    public bool IsTerminalSelected => SelectedWorkspace is not null;
+
+    public string ActiveWindowTitle => SelectedWorkspace is null
+        ? "SSHMini"
+        : $"{SelectedWorkspace.ServerName} - SSHMini";
+
     public string SearchText
     {
         get => _searchText;
@@ -184,6 +277,8 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public int ProxyCount => Proxies.Count;
 
+    public int OpenWorkspaceCount => Workspaces.Count;
+
     public bool IsServersPage => _activePage == WorkspacePage.Servers;
 
     public bool IsQuickCommandsPage => _activePage == WorkspacePage.QuickCommands;
@@ -199,10 +294,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     public SessionTabViewModel? SelectedSession
     {
         get => _selectedSession;
-        set
-        {
-            SetProperty(ref _selectedSession, value);
-        }
+        set => SetProperty(ref _selectedSession, value);
     }
 
     public bool ExecuteQuickCommandsImmediately
@@ -280,6 +372,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     public event EventHandler? ExportConfigurationRequested;
 
     public event EventHandler<QuickCommand>? QuickCommandRequested;
+
+    public event EventHandler<TerminalWorkspaceViewModel>? CloseWorkspaceRequested;
+
+    public event EventHandler<TerminalWorkspaceViewModel>? DuplicateWorkspaceRequested;
+
+    public event EventHandler<TerminalWorkspaceViewModel>? ReconnectWorkspaceRequested;
+
+    public event EventHandler<TerminalWorkspaceViewModel>? CloseOtherWorkspacesRequested;
+
+    public event EventHandler<TerminalWorkspaceViewModel>? CloseWorkspacesToRightRequested;
 
     public event EventHandler<string>? RecoveryWarning;
 
@@ -926,6 +1028,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             normalized.ServerAliveCountMax = 3;
         }
 
+        normalized.TerminalThemePreset = string.IsNullOrWhiteSpace(normalized.TerminalThemePreset) ? "One Dark" : normalized.TerminalThemePreset.Trim();
         normalized.TerminalFont = string.IsNullOrWhiteSpace(normalized.TerminalFont) ? null : normalized.TerminalFont.Trim();
         return normalized;
     }
@@ -933,6 +1036,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private static AppSettings CloneSettings(AppSettings settings) => new()
     {
         Theme = settings.Theme,
+        TerminalThemePreset = settings.TerminalThemePreset,
         TerminalFont = settings.TerminalFont,
         TerminalFontSize = settings.TerminalFontSize,
         TerminalLineHeight = settings.TerminalLineHeight,
