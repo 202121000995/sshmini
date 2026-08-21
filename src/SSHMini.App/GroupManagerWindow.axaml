@@ -23,7 +23,7 @@
     </Grid>
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
-      <Button Content="完成" IsDefault="True" Click="OnConfirmClick" />
+      <Button Classes="primary" Content="完成" IsDefault="True" Click="OnConfirmClick" />
     </StackPanel>
   </Grid>
 </Window>

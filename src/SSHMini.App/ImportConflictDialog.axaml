@@ -12,7 +12,7 @@
       <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
       <Button Content="跳过重复项" Click="OnSkipClick" />
       <Button Content="覆盖现有项" Click="OnOverwriteClick" />
-      <Button Content="保留两份" IsDefault="True" Click="OnKeepBothClick" />
+      <Button Classes="primary" Content="保留两份" IsDefault="True" Click="OnKeepBothClick" />
     </StackPanel>
   </Grid>
 </Window>

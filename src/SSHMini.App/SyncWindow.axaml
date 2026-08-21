@@ -77,7 +77,7 @@
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
         <Button Content="测试" Click="OnTestClick" />
-        <Button Classes="primary" Content="保存" IsDefault="True" Click="OnSaveClick" />
+        <Button Classes="primary" Content="保存远程位置" IsDefault="True" Click="OnSaveClick" />
       </StackPanel>
     </Border>
   </Grid>

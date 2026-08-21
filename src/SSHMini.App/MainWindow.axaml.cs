@@ -1003,6 +1003,15 @@ public partial class MainWindow : Window
 
     private async Task ConnectProfileAsync(ServerProfile profile)
     {
+        var existingWorkspace = _terminalWindows.FirstOrDefault(window => window.HasServer(profile.Id));
+        if (existingWorkspace is not null)
+        {
+            existingWorkspace.SelectServer(profile.Id);
+            existingWorkspace.ActivateWorkspace();
+            _lastActiveTerminal = existingWorkspace;
+            return;
+        }
+
         if (_pseudoTerminalFactory is null || _sshLocator is null)
         {
             await ConfirmationDialog.ShowInformationAsync(this, "SSH 不可用", "此平台尚未提供 SSH 终端实现。");
@@ -1049,17 +1058,25 @@ public partial class MainWindow : Window
             sftpExecutable is null
                 ? null
                 : new SftpFileManager(profile, _pseudoTerminalFactory, sftpExecutable, proxy, transientPassword));
-        var terminalWindow = new TerminalWorkspaceWindow(session, settings, _viewModel.GetQuickCommands());
-        terminalWindow.Closed += OnTerminalWorkspaceClosed;
-        terminalWindow.Activated += OnTerminalWorkspaceActivated;
-        _terminalWindows.Add(terminalWindow);
-        terminalWindow.Show();
+        var terminalWindow = GetReusableTerminalWorkspace();
+        if (terminalWindow is null)
+        {
+            terminalWindow = new TerminalWorkspaceWindow(session, settings, _viewModel.GetQuickCommands());
+            terminalWindow.Closed += OnTerminalWorkspaceClosed;
+            terminalWindow.Activated += OnTerminalWorkspaceActivated;
+            _terminalWindows.Add(terminalWindow);
+        }
+        else
+        {
+            terminalWindow.AddSession(session, settings, _viewModel.GetQuickCommands());
+        }
+
         terminalWindow.ActivateWorkspace();
         _lastActiveTerminal = terminalWindow;
 
         try
         {
-            await terminalWindow.ConnectAsync(CancellationToken.None);
+            await terminalWindow.ConnectSessionAsync(profile.Id, CancellationToken.None);
             var updatedProfile = profile.Clone();
             updatedProfile.LastConnectedAt = DateTimeOffset.UtcNow;
             await _viewModel.SaveProfileAsync(updatedProfile, CancellationToken.None);
@@ -1070,6 +1087,16 @@ public partial class MainWindow : Window
             await ConfirmationDialog.ShowInformationAsync(this, "无法启动 SSH", "无法启动 SSH 进程。请检查服务器信息和系统 SSH 安装。");
             System.Diagnostics.Trace.TraceError($"SSH start failed: {exception.GetType().Name}.");
         }
+    }
+
+    private TerminalWorkspaceWindow? GetReusableTerminalWorkspace()
+    {
+        if (_lastActiveTerminal is not null && _terminalWindows.Contains(_lastActiveTerminal))
+        {
+            return _lastActiveTerminal;
+        }
+
+        return _terminalWindows.LastOrDefault();
     }
 
     private void OnTerminalWorkspaceClosed(object? sender, EventArgs eventArgs)

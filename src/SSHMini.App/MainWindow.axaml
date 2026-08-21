@@ -6,50 +6,57 @@
         Height="760"
         MinWidth="960"
         MinHeight="620">
-  <Grid ColumnDefinitions="224,*" Background="#F7F8FA">
-    <Border Grid.Column="0" Background="#131B22" Padding="16" BorderBrush="#28343D" BorderThickness="0,0,1,0">
+  <Grid ColumnDefinitions="244,*" Background="#F4F6F8">
+    <Border Grid.Column="0" Background="#132027" Padding="16,24,16,18" BorderBrush="#2D4148" BorderThickness="0,0,1,0">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="22">
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
-          <Border Width="32" Height="32" Background="#1F6AF0" CornerRadius="6" ClipToBounds="True">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="11" Margin="8,0,8,4">
+          <Border Width="36" Height="36" Background="#1E70E8" CornerRadius="9" ClipToBounds="True">
             <Image Source="avares://SSHMini.App/Assets/SSHMini.png" Stretch="UniformToFill" />
           </Border>
           <StackPanel Spacing="1" VerticalAlignment="Center">
-            <TextBlock Text="SSHMini" Foreground="#F6F8F9" FontSize="17" FontWeight="SemiBold" />
-            <TextBlock Text="SSH 工作区" Foreground="#8293A0" FontSize="11" />
+            <TextBlock Text="SSHMini" Foreground="#F2F7F7" FontSize="17" FontWeight="Bold" />
+            <TextBlock Text="SSH 工作区" Foreground="#8CA0A8" FontSize="11" />
           </StackPanel>
         </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="4">
-          <ToggleButton Classes="nav" IsChecked="{Binding IsServersPage, Mode=OneWay}" Command="{Binding ShowServersPageCommand}"><TextBlock Text="服务器" Foreground="#D6E1E7" /></ToggleButton>
-          <ToggleButton Classes="nav" IsChecked="{Binding IsQuickCommandsPage, Mode=OneWay}" Command="{Binding ShowQuickCommandsPageCommand}"><TextBlock Text="快捷命令" Foreground="#D6E1E7" /></ToggleButton>
-          <ToggleButton Classes="nav" IsChecked="{Binding IsAuthenticationPage, Mode=OneWay}" Command="{Binding ShowAuthenticationPageCommand}"><TextBlock Text="认证管理" Foreground="#D6E1E7" /></ToggleButton>
-          <ToggleButton Classes="nav" IsChecked="{Binding IsProxiesPage, Mode=OneWay}" Command="{Binding ShowProxiesPageCommand}"><TextBlock Text="代理" Foreground="#D6E1E7" /></ToggleButton>
-          <ToggleButton Classes="nav" IsChecked="{Binding IsSyncPage, Mode=OneWay}" Command="{Binding ShowSyncPageCommand}"><TextBlock Text="同步" Foreground="#D6E1E7" /></ToggleButton>
+          <TextBlock Text="工 作 区" Foreground="#6F858E" FontSize="10" FontWeight="Bold" Margin="10,0,0,5" />
+          <ToggleButton Classes="nav" IsChecked="{Binding IsServersPage, Mode=OneWay}" Command="{Binding ShowServersPageCommand}"><StackPanel Orientation="Horizontal" Spacing="11"><TextBlock Text="▦" Width="19" FontSize="17" /><TextBlock Text="服务器" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding IsQuickCommandsPage, Mode=OneWay}" Command="{Binding ShowQuickCommandsPageCommand}"><StackPanel Orientation="Horizontal" Spacing="11"><TextBlock Text="⌘" Width="19" FontSize="17" /><TextBlock Text="快捷命令" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding IsAuthenticationPage, Mode=OneWay}" Command="{Binding ShowAuthenticationPageCommand}"><StackPanel Orientation="Horizontal" Spacing="11"><TextBlock Text="◇" Width="19" FontSize="17" /><TextBlock Text="认证管理" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding IsProxiesPage, Mode=OneWay}" Command="{Binding ShowProxiesPageCommand}"><StackPanel Orientation="Horizontal" Spacing="11"><TextBlock Text="⇄" Width="19" FontSize="17" /><TextBlock Text="代理" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding IsSyncPage, Mode=OneWay}" Command="{Binding ShowSyncPageCommand}"><StackPanel Orientation="Horizontal" Spacing="11"><TextBlock Text="↗" Width="19" FontSize="17" /><TextBlock Text="同步" /></StackPanel></ToggleButton>
         </StackPanel>
 
-        <Button Grid.Row="2" Classes="dark" HorizontalContentAlignment="Left" Content="设置" Click="OnOpenSettingsClick" />
+        <StackPanel Grid.Row="2" Spacing="10">
+          <Border BorderBrush="#2D4148" BorderThickness="0,1,0,0" Padding="10,14,10,0">
+            <StackPanel Orientation="Horizontal" Spacing="9"><Ellipse Width="8" Height="8" Fill="#51C9A7" /><TextBlock Text="系统 SSH 可用" Foreground="#8CA0A8" FontSize="12" /></StackPanel>
+          </Border>
+          <Button Classes="dark" HorizontalContentAlignment="Left" Content="⚙  设置" Click="OnOpenSettingsClick" />
+        </StackPanel>
       </Grid>
     </Border>
 
     <Grid Grid.Column="1">
-      <Grid IsVisible="{Binding IsServersPage}" RowDefinitions="Auto,Auto,*" Margin="32,28">
+      <Grid IsVisible="{Binding IsServersPage}" RowDefinitions="Auto,Auto,*" Margin="34,28">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Spacing="4">
-            <TextBlock Text="服务器" FontSize="24" FontWeight="SemiBold" Foreground="#17212B" />
-            <TextBlock Text="{Binding VisibleProfileCount, StringFormat={}{0} 台机器}" FontSize="12" Foreground="#667785" />
+            <TextBlock Text="SERVER WORKSPACE" FontSize="11" FontWeight="Bold" Foreground="#087F73" />
+            <TextBlock Text="服务器" FontSize="26" FontWeight="SemiBold" Foreground="#16232D" />
+            <TextBlock Text="集中管理常用 SSH 连接，快速进入终端工作区。" FontSize="12" Foreground="#536674" />
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Content="导入" Command="{Binding ImportConfigurationCommand}" />
-            <Button Content="导出" Command="{Binding ExportConfigurationCommand}" />
-            <Button Content="分组" Command="{Binding ManageGroupsCommand}" />
-            <Button Classes="primary" Content="添加服务器" Command="{Binding AddServerCommand}" />
+            <Button MinWidth="76" Content="↓  导入" Command="{Binding ImportConfigurationCommand}" />
+            <Button MinWidth="76" Content="↑  导出" Command="{Binding ExportConfigurationCommand}" />
+            <Button MinWidth="64" Content="分组" Command="{Binding ManageGroupsCommand}" />
+            <Button MinWidth="154" Classes="primary" Content="＋  添加服务器" Command="{Binding AddServerCommand}" />
           </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="0,24,0,14" ColumnDefinitions="320,Auto,Auto,*" ColumnSpacing="8">
-          <TextBox Grid.Column="0" Height="34" Watermark="搜索名称、主机、用户或备注" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-          <Button Grid.Column="1" Classes="filter" Content="全部" Command="{Binding ShowAllCommand}" />
-          <Button Grid.Column="2" Classes="filter" Content="最近" Command="{Binding ShowRecentCommand}" />
+        <Grid Grid.Row="1" Margin="0,24,0,14" ColumnDefinitions="350,Auto,Auto,*" ColumnSpacing="8">
+          <TextBox Grid.Column="0" Height="36" Watermark="⌕  搜索名称、主机、用户或备注" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+          <Button Grid.Column="1" Classes="filter filterActive" Content="全部" Command="{Binding ShowAllCommand}" />
+          <Button Grid.Column="2" MinWidth="88" Classes="filter" Content="最近连接" Command="{Binding ShowRecentCommand}" />
           <ScrollViewer Grid.Column="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding Groups}">
               <ItemsControl.ItemsPanel>
@@ -66,32 +73,33 @@
           </ScrollViewer>
         </Grid>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="#DDE3E8" BorderThickness="1" CornerRadius="6">
+        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#DBE3E7" BorderThickness="1" CornerRadius="8">
           <Grid RowDefinitions="42,*">
-            <Border Grid.Row="0" Background="#F1F4F6" Padding="16,0" BorderBrush="#DDE3E8" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="1.25*,Auto,1.5*,Auto,1.1*,1*,1.3*,Auto,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
-                <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
-                <TextBlock Grid.Column="2" Text="主机" Classes="tableHeader" />
-                <TextBlock Grid.Column="4" Text="用户" Classes="tableHeader" />
-                <TextBlock Grid.Column="5" Text="认证" Classes="tableHeader" />
-                <TextBlock Grid.Column="6" Text="最近连接" Classes="tableHeader" />
+            <Border Grid.Row="0" Background="#EEF2F4" Padding="18,0" BorderBrush="#DBE3E7" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="1.25*,1.4*,0.8*,96,130,240" ColumnSpacing="14" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="服务器" Classes="tableHeader" />
+                <TextBlock Grid.Column="1" Text="主机" Classes="tableHeader" />
+                <TextBlock Grid.Column="2" Text="用户" Classes="tableHeader" />
+                <TextBlock Grid.Column="3" Text="认证" Classes="tableHeader" />
+                <TextBlock Grid.Column="4" Text="最近连接" Classes="tableHeader" />
               </Grid>
             </Border>
-            <ListBox Grid.Row="1" ItemsSource="{Binding VisibleProfiles}" BorderThickness="0">
+            <ListBox Grid.Row="1" Classes="managementList" ItemsSource="{Binding VisibleProfiles}">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Border Padding="16,10" BorderBrush="#E8EDF0" BorderThickness="0,0,0,1" DoubleTapped="OnServerDoubleTapped">
-                    <Grid ColumnDefinitions="1.25*,Auto,1.5*,Auto,1.1*,1*,1.3*,Auto,Auto,Auto" ColumnSpacing="12">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="row" Content="复制" Click="OnCopyServerNameClick" />
-                      <TextBlock Grid.Column="2" Text="{Binding Host}" Classes="mono" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Button Grid.Column="3" Classes="row" Content="复制" Click="OnCopyServerHostClick" />
-                      <TextBlock Grid.Column="4" Text="{Binding Username}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="5" Text="{Binding AuthType}" Foreground="#667785" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="6" Text="{Binding LastConnectedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#667785" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Button Grid.Column="7" Classes="row" Content="编辑" Command="{Binding DataContext.EditServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
-                      <Button Grid.Column="8" Classes="row" Content="连接" Command="{Binding DataContext.ConnectServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
-                      <Button Grid.Column="9" Classes="rowDanger" Content="删除" Command="{Binding DataContext.DeleteServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                  <Border Padding="18,10" BorderBrush="#EDF1F3" BorderThickness="0,0,0,1" DoubleTapped="OnServerDoubleTapped">
+                    <Grid ColumnDefinitions="1.25*,1.4*,0.8*,96,130,240" ColumnSpacing="14" MinHeight="70">
+                      <StackPanel Grid.Column="0" Spacing="2" MinWidth="0" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Group}" FontSize="11" Foreground="#7B8B96" TextTrimming="CharacterEllipsis" /></StackPanel>
+                      <TextBlock Grid.Column="1" MinWidth="0" Text="{Binding Host}" Classes="mono" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" MinWidth="0" Text="{Binding Username}" Classes="mono" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Border Grid.Column="3" Background="#EEF2F4" CornerRadius="10" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding AuthType}" FontSize="11" Foreground="#536674" /></Border>
+                      <TextBlock Grid.Column="4" MinWidth="0" Text="{Binding LastConnectedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Classes="action" Content="复制" Click="OnCopyServerHostClick" />
+                        <Button Classes="action" Content="编辑" Command="{Binding DataContext.EditServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                        <Button Classes="actionPrimary" Content="终端" Command="{Binding DataContext.ConnectServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                        <Button Classes="actionDanger" Content="删除" Command="{Binding DataContext.DeleteServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -101,33 +109,44 @@
         </Border>
       </Grid>
 
-      <Grid IsVisible="{Binding IsQuickCommandsPage}" RowDefinitions="Auto,*" Margin="32,28">
+      <Grid IsVisible="{Binding IsQuickCommandsPage}" RowDefinitions="Auto,Auto,*" Margin="34,28">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Spacing="4">
-            <TextBlock Text="快捷命令" FontSize="24" FontWeight="SemiBold" Foreground="#17212B" />
-            <TextBlock Text="{Binding QuickCommandCount, StringFormat={}{0} 条命令}" FontSize="12" Foreground="#667785" />
+            <TextBlock Text="COMMAND LIBRARY" FontSize="11" FontWeight="Bold" Foreground="#087F73" />
+            <TextBlock Text="快捷命令" FontSize="26" FontWeight="SemiBold" Foreground="#16232D" />
+            <TextBlock Text="把高频操作整理成可以快速执行的命令。" FontSize="12" Foreground="#536674" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="primary" Content="添加命令" Click="OnAddQuickCommandClick" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="primary" Content="＋  添加命令" Click="OnAddQuickCommandClick" VerticalAlignment="Center" />
         </Grid>
-        <Border Grid.Row="1" Margin="0,24,0,0" Background="White" BorderBrush="#DDE3E8" BorderThickness="1" CornerRadius="6">
+        <Grid Grid.Row="1" Margin="0,24,0,12" ColumnDefinitions="320,*">
+          <TextBox Grid.Column="0" Height="36" Watermark="⌕  搜索命令名称或内容" />
+          <TextBlock Grid.Column="1" Text="全局快捷命令" Foreground="#7B8B96" VerticalAlignment="Center" HorizontalAlignment="Right" />
+        </Grid>
+        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#DBE3E7" BorderThickness="1" CornerRadius="8">
           <Grid RowDefinitions="42,*">
-            <Border Grid.Row="0" Background="#F1F4F6" Padding="16,0" BorderBrush="#DDE3E8" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="180,*,Auto,Auto,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
-                <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
-                <TextBlock Grid.Column="1" Text="命令" Classes="tableHeader" />
+            <Border Grid.Row="0" Background="#EEF2F4" Padding="18,0" BorderBrush="#DBE3E7" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="1*,2*,120,80,240" ColumnSpacing="14" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="命令名称" Classes="tableHeader" />
+                <TextBlock Grid.Column="1" Text="命令内容" Classes="tableHeader" />
+                <TextBlock Grid.Column="2" Text="安全提示" Classes="tableHeader" />
+                <TextBlock Grid.Column="3" Text="排序" Classes="tableHeader" />
               </Grid>
             </Border>
-            <ListBox Grid.Row="1" ItemsSource="{Binding QuickCommands}" BorderThickness="0">
+            <ListBox Grid.Row="1" Classes="managementList" ItemsSource="{Binding QuickCommands}">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Border Padding="16,10" BorderBrush="#E8EDF0" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="180,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding CommandText}" Classes="mono" Foreground="#465867" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Button Grid.Column="2" Classes="row" Content="复制" Click="OnCopyQuickCommandClick" />
-                      <Button Grid.Column="3" Classes="row" Content="运行" Click="OnRunQuickCommandClick" />
-                      <Button Grid.Column="4" Classes="row" Content="编辑" Click="OnEditQuickCommandClick" />
-                      <Button Grid.Column="5" Classes="rowDanger" Content="删除" Click="OnDeleteQuickCommandClick" />
+                  <Border Padding="18,10" BorderBrush="#EDF1F3" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="1*,2*,120,80,240" ColumnSpacing="14">
+                      <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="全局命令" FontSize="11" Foreground="#7B8B96" /></StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding CommandText}" Classes="mono" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Border Grid.Column="2" Background="#E9F1FF" CornerRadius="10" Padding="8,4" HorizontalAlignment="Left"><TextBlock Text="安全" FontSize="11" Foreground="#35669F" /></Border>
+                      <TextBlock Grid.Column="3" Text="-" Foreground="#536674" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                        <Button Classes="action" Content="⧉ 复制" Click="OnCopyQuickCommandClick" />
+                        <Button Classes="actionPrimary" Content="› 运行" Click="OnRunQuickCommandClick" />
+                        <Button Classes="action" Content="✎ 编辑" Click="OnEditQuickCommandClick" />
+                        <Button Classes="actionDanger" Content="× 删除" Click="OnDeleteQuickCommandClick" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -137,35 +156,36 @@
         </Border>
       </Grid>
 
-      <Grid IsVisible="{Binding IsAuthenticationPage}" RowDefinitions="Auto,*" Margin="32,28">
+      <Grid IsVisible="{Binding IsAuthenticationPage}" RowDefinitions="Auto,Auto,*" Margin="34,28">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Spacing="4">
-            <TextBlock Text="认证管理" FontSize="24" FontWeight="SemiBold" Foreground="#17212B" />
-            <TextBlock Text="{Binding PrivateKeyCount, StringFormat={}{0} 个私钥引用}" FontSize="12" Foreground="#667785" />
+            <TextBlock Text="IDENTITY VAULT" FontSize="11" FontWeight="Bold" Foreground="#087F73" />
+            <TextBlock Text="认证管理" FontSize="26" FontWeight="SemiBold" Foreground="#16232D" />
+            <TextBlock Text="集中管理私钥文件引用和本机认证材料。" FontSize="12" Foreground="#536674" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="primary" Content="添加私钥" Click="OnAddPrivateKeyClick" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="primary" Content="＋  添加私钥" Click="OnAddPrivateKeyClick" VerticalAlignment="Center" />
         </Grid>
-        <Border Grid.Row="1" Margin="0,24,0,0" Background="White" BorderBrush="#DDE3E8" BorderThickness="1" CornerRadius="6">
+        <Grid Grid.Row="1" Margin="0,24,0,12" ColumnDefinitions="320,*"><TextBox Grid.Column="0" Height="36" Watermark="⌕  搜索认证名称或路径" /><TextBlock Grid.Column="1" Text="{Binding PrivateKeyCount, StringFormat={}{0} 个私钥引用}" Foreground="#7B8B96" VerticalAlignment="Center" HorizontalAlignment="Right" /></Grid>
+        <Border Grid.Row="2" Background="White" BorderBrush="#DBE3E7" BorderThickness="1" CornerRadius="8">
           <Grid RowDefinitions="42,*">
-            <Border Grid.Row="0" Background="#F1F4F6" Padding="16,0" BorderBrush="#DDE3E8" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="1.1*,0.7*,*,1.2*,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+            <Border Grid.Row="0" Background="#EEF2F4" Padding="18,0" BorderBrush="#DBE3E7" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="1.1*,0.8*,1.4*,1*,240" ColumnSpacing="14" VerticalAlignment="Center">
                 <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
                 <TextBlock Grid.Column="1" Text="来源" Classes="tableHeader" />
                 <TextBlock Grid.Column="2" Text="私钥文件" Classes="tableHeader" />
                 <TextBlock Grid.Column="3" Text="添加时间" Classes="tableHeader" />
               </Grid>
             </Border>
-            <ListBox Grid.Row="1" ItemsSource="{Binding PrivateKeys}" BorderThickness="0">
+            <ListBox Grid.Row="1" Classes="managementList" ItemsSource="{Binding PrivateKeys}">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Border Padding="16,10" BorderBrush="#E8EDF0" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="1.1*,0.7*,*,1.2*,Auto,Auto" ColumnSpacing="12">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding SourceTypeDisplayName}" Foreground="#667785" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding PrivateKeyPath}" Classes="mono" Foreground="#465867" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Text="{Binding CreatedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#667785" VerticalAlignment="Center" />
-                      <Button Grid.Column="4" Classes="row" Content="编辑" Click="OnEditPrivateKeyClick" />
-                      <Button Grid.Column="5" Classes="rowDanger" Content="移除" Click="OnDeletePrivateKeyClick" />
+                  <Border Padding="18,10" BorderBrush="#EDF1F3" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="1.1*,0.8*,1.4*,1*,240" ColumnSpacing="14">
+                      <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="本机认证引用" FontSize="11" Foreground="#7B8B96" /></StackPanel>
+                      <Border Grid.Column="1" Background="#E9F1FF" CornerRadius="10" Padding="8,4" HorizontalAlignment="Left"><TextBlock Text="{Binding SourceTypeDisplayName}" FontSize="11" Foreground="#35669F" /></Border>
+                      <TextBlock Grid.Column="2" Text="{Binding PrivateKeyPath}" Classes="mono" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding CreatedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#536674" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"><Button Classes="action" Content="✎ 编辑" Click="OnEditPrivateKeyClick" /><Button Classes="actionDanger" Content="× 移除" Click="OnDeletePrivateKeyClick" /></StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -175,35 +195,38 @@
         </Border>
       </Grid>
 
-      <Grid IsVisible="{Binding IsProxiesPage}" RowDefinitions="Auto,*" Margin="32,28">
+      <Grid IsVisible="{Binding IsProxiesPage}" RowDefinitions="Auto,Auto,*" Margin="34,28">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Spacing="4">
-            <TextBlock Text="代理" FontSize="24" FontWeight="SemiBold" Foreground="#17212B" />
-            <TextBlock Text="{Binding ProxyCount, StringFormat={}{0} 个代理}" FontSize="12" Foreground="#667785" />
+            <TextBlock Text="NETWORK ROUTES" FontSize="11" FontWeight="Bold" Foreground="#087F73" />
+            <TextBlock Text="代理" FontSize="26" FontWeight="SemiBold" Foreground="#16232D" />
+            <TextBlock Text="管理连接使用的 HTTP、SOCKS5 和跳板路径。" FontSize="12" Foreground="#536674" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="primary" Content="添加代理" Click="OnAddProxyClick" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="primary" Content="＋  添加代理" Click="OnAddProxyClick" VerticalAlignment="Center" />
         </Grid>
-        <Border Grid.Row="1" Margin="0,24,0,0" Background="White" BorderBrush="#DDE3E8" BorderThickness="1" CornerRadius="6">
+        <Grid Grid.Row="1" Margin="0,24,0,12" ColumnDefinitions="320,*"><TextBox Grid.Column="0" Height="36" Watermark="⌕  搜索代理名称、类型或主机" /><TextBlock Grid.Column="1" Text="{Binding ProxyCount, StringFormat={}{0} 个代理}" Foreground="#7B8B96" VerticalAlignment="Center" HorizontalAlignment="Right" /></Grid>
+        <Border Grid.Row="2" Background="White" BorderBrush="#DBE3E7" BorderThickness="1" CornerRadius="8">
           <Grid RowDefinitions="42,*">
-            <Border Grid.Row="0" Background="#F1F4F6" Padding="16,0" BorderBrush="#DDE3E8" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="1.1*,0.9*,*,100,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+            <Border Grid.Row="0" Background="#EEF2F4" Padding="18,0" BorderBrush="#DBE3E7" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="1.1*,0.9*,1.3*,92,1*,240" ColumnSpacing="14" VerticalAlignment="Center">
                 <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
                 <TextBlock Grid.Column="1" Text="类型" Classes="tableHeader" />
                 <TextBlock Grid.Column="2" Text="主机" Classes="tableHeader" />
                 <TextBlock Grid.Column="3" Text="端口" Classes="tableHeader" />
+                <TextBlock Grid.Column="4" Text="认证" Classes="tableHeader" />
               </Grid>
             </Border>
-            <ListBox Grid.Row="1" ItemsSource="{Binding Proxies}" BorderThickness="0">
+            <ListBox Grid.Row="1" Classes="managementList" ItemsSource="{Binding Proxies}">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Border Padding="16,10" BorderBrush="#E8EDF0" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="1.1*,0.9*,*,100,Auto,Auto" ColumnSpacing="12">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding Type}" Foreground="#667785" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding Host}" Classes="mono" Foreground="#465867" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Text="{Binding Port}" Foreground="#667785" VerticalAlignment="Center" />
-                      <Button Grid.Column="4" Classes="row" Content="编辑" Click="OnEditProxyClick" />
-                      <Button Grid.Column="5" Classes="rowDanger" Content="删除" Click="OnDeleteProxyClick" />
+                  <Border Padding="18,10" BorderBrush="#EDF1F3" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="1.1*,0.9*,1.3*,92,1*,240" ColumnSpacing="14">
+                      <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="网络代理" FontSize="11" Foreground="#7B8B96" /></StackPanel>
+                      <Border Grid.Column="1" Background="#F0EAFA" CornerRadius="10" Padding="8,4" HorizontalAlignment="Left"><TextBlock Text="{Binding Type}" FontSize="11" Foreground="#6853A4" /></Border>
+                      <TextBlock Grid.Column="2" Text="{Binding Host}" Classes="mono" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding Port}" Classes="mono" Foreground="#536674" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="4" Text="无认证" Foreground="#536674" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"><Button Classes="action" Content="✎ 编辑" Click="OnEditProxyClick" /><Button Classes="actionDanger" Content="× 删除" Click="OnDeleteProxyClick" /></StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -213,35 +236,36 @@
         </Border>
       </Grid>
 
-      <Grid IsVisible="{Binding IsSyncPage}" RowDefinitions="Auto,*" Margin="32,28">
+      <Grid IsVisible="{Binding IsSyncPage}" RowDefinitions="Auto,Auto,*" Margin="34,28">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Spacing="4">
-            <TextBlock Text="同步" FontSize="24" FontWeight="SemiBold" Foreground="#17212B" />
-            <TextBlock Text="{Binding SyncRemotes.Count, StringFormat={}{0} 个远程位置}" FontSize="12" Foreground="#667785" />
+            <TextBlock Text="ENCRYPTED SYNC" FontSize="11" FontWeight="Bold" Foreground="#087F73" />
+            <TextBlock Text="同步" FontSize="26" FontWeight="SemiBold" Foreground="#16232D" />
+            <TextBlock Text="把配置安全地同步到远程位置。" FontSize="12" Foreground="#536674" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="primary" Content="添加远程位置" Click="OnAddSyncRemoteClick" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="primary" Content="＋  添加远程位置" Click="OnAddSyncRemoteClick" VerticalAlignment="Center" />
         </Grid>
-        <Border Grid.Row="1" Margin="0,24,0,0" Background="White" BorderBrush="#DDE3E8" BorderThickness="1" CornerRadius="6">
+        <Grid Grid.Row="1" Margin="0,24,0,12" ColumnDefinitions="320,*"><TextBox Grid.Column="0" Height="36" Watermark="⌕  搜索远程位置或地址" /><TextBlock Grid.Column="1" Text="{Binding SyncRemotes.Count, StringFormat={}{0} 个远程位置}" Foreground="#7B8B96" VerticalAlignment="Center" HorizontalAlignment="Right" /></Grid>
+        <Border Grid.Row="2" Background="White" BorderBrush="#DBE3E7" BorderThickness="1" CornerRadius="8">
           <Grid RowDefinitions="42,*">
-            <Border Grid.Row="0" Background="#F1F4F6" Padding="16,0" BorderBrush="#DDE3E8" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="1.1*,0.8*,*,Auto,Auto,Auto,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+            <Border Grid.Row="0" Background="#EEF2F4" Padding="18,0" BorderBrush="#DBE3E7" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="1.1*,0.9*,1.5*,155,294" ColumnSpacing="14" VerticalAlignment="Center">
                 <TextBlock Grid.Column="0" Text="名称" Classes="tableHeader" />
                 <TextBlock Grid.Column="1" Text="类型" Classes="tableHeader" />
                 <TextBlock Grid.Column="2" Text="远程位置" Classes="tableHeader" />
+                <TextBlock Grid.Column="3" Text="最近同步" Classes="tableHeader" />
               </Grid>
             </Border>
-            <ListBox Grid.Row="1" ItemsSource="{Binding SyncRemotes}" BorderThickness="0">
+            <ListBox Grid.Row="1" Classes="managementList" ItemsSource="{Binding SyncRemotes}">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Border Padding="16,10" BorderBrush="#E8EDF0" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="1.1*,0.8*,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding Provider}" Foreground="#667785" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding RemoteEndpoint}" Classes="mono" Foreground="#465867" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Button Grid.Column="3" Classes="row" Content="编辑" Click="OnEditSyncRemoteClick" />
-                      <Button Grid.Column="4" Classes="row" Content="上传" Click="OnUploadSyncRemoteClick" />
-                      <Button Grid.Column="5" Classes="row" Content="下载" Click="OnDownloadSyncRemoteClick" />
-                      <Button Grid.Column="6" Classes="rowDanger" Content="删除" Click="OnDeleteSyncRemoteClick" />
+                  <Border Padding="18,10" BorderBrush="#EDF1F3" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="1.1*,0.9*,1.5*,155,294" ColumnSpacing="14">
+                      <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="加密归档" FontSize="11" Foreground="#7B8B96" /></StackPanel>
+                      <Border Grid.Column="1" Background="#F0EAFA" CornerRadius="10" Padding="8,4" HorizontalAlignment="Left"><TextBlock Text="{Binding Provider}" FontSize="11" Foreground="#6853A4" /></Border>
+                      <TextBlock Grid.Column="2" Text="{Binding RemoteEndpoint}" Classes="mono" Foreground="#536674" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="尚未同步" Foreground="#7B8B96" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"><Button Classes="actionPrimary" Content="↑ 上传" Click="OnUploadSyncRemoteClick" /><Button Classes="action" Content="↓ 下载" Click="OnDownloadSyncRemoteClick" /><Button Classes="action" Content="✎ 编辑" Click="OnEditSyncRemoteClick" /><Button Classes="actionDanger" Content="× 删除" Click="OnDeleteSyncRemoteClick" /></StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>

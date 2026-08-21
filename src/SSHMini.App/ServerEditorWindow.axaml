@@ -118,7 +118,7 @@
     <Border Grid.Row="1" Padding="20,12" BorderBrush="#D1D5DB" BorderThickness="0,1,0,0">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button Content="取消" IsCancel="True" Click="OnCancelClick" />
-        <Button Content="保存" IsDefault="True" Click="OnSaveClick" />
+        <Button Classes="primary" Content="保存" IsDefault="True" Click="OnSaveClick" />
       </StackPanel>
     </Border>
   </Grid>
